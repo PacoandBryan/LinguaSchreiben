@@ -72,6 +72,9 @@ pub fn ensure_vault_dir() -> std::io::Result<PathBuf> {
 
 #[tauri::command]
 pub fn read_document(file_name: String) -> Result<DocumentPayload, String> {
+    // Keep track of active document for MCP server context
+    crate::mcp_server::set_active_document(file_name.clone());
+
     let mut path = match ensure_vault_dir() {
         Ok(p) => p,
         Err(e) => return Err(format!("Failed to create/access vault directory: {}", e)),
@@ -119,6 +122,9 @@ pub fn save_draft(
     draft_index: u32,
     cefr_data: Value,
 ) -> Result<(), String> {
+    // Keep track of active document for MCP server context
+    crate::mcp_server::set_active_document(file_name.clone());
+
     let mut path = match ensure_vault_dir() {
         Ok(p) => p,
         Err(e) => return Err(format!("Failed to create/access vault directory: {}", e)),

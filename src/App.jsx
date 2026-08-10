@@ -16,6 +16,7 @@ import Sidebar from './components/Sidebar';
 import EvaluationSidebar from './components/EvaluationSidebar';
 import NewDocModal from './components/NewDocModal';
 import EditorOverlay from './components/EditorOverlay';
+import McpSettingsModal from './components/McpSettingsModal';
 
 // Helper to access Tauri safely with web-fallback
 const isTauri = !!window.__TAURI_INTERNALS__;
@@ -187,9 +188,10 @@ export default function App() {
   const [isExporting, setIsExporting] = useState(false);
   const [showToast, setShowToast] = useState(null);
 
-  // Custom states for Focus Mode & Modal
+  // Custom states for Focus Mode, Mcp Settings, & Modal
   const [isFocusMode, setIsFocusMode] = useState(false);
   const [isNewDocOpen, setIsNewDocOpen] = useState(false);
+  const [isMcpSettingsOpen, setIsMcpSettingsOpen] = useState(false);
 
   const activeDoc = documents.find(doc => doc.id === activeDocId) || documents[0];
 
@@ -252,6 +254,8 @@ export default function App() {
       if (e.key === 'Escape') {
         if (isNewDocOpen) {
           setIsNewDocOpen(false);
+        } else if (isMcpSettingsOpen) {
+          setIsMcpSettingsOpen(false);
         } else if (isFocusMode) {
           setIsFocusMode(false);
           triggerToast("Standard-Modus wiederhergestellt");
@@ -261,7 +265,127 @@ export default function App() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activeDoc, documents, isFocusMode, isNewDocOpen]);
+  }, [activeDoc, documents, isFocusMode, isNewDocOpen, isMcpSettingsOpen]);
+
+  // Listen to Tauri MCP Server Events
+  useEffect(() => {
+    let unlistenHighlight = null;
+    let unlistenTasklist = null;
+    let unlistenCefr = null;
+
+    const setupMcpListeners = async () => {
+      if (isTauri) {
+        try {
+          const { listen } = await import('@tauri-apps/api/event');
+
+          unlistenHighlight = await listen('mcp-highlight-errors', (event) => {
+            const mcpErrors = event.payload; // array of errors
+            console.log("Received MCP error highlights:", mcpErrors);
+            setDocuments(prevDocs =>
+              prevDocs.map(doc => {
+                if (doc.id === activeDocId) {
+                  const updatedLogs = doc.draftLogs.map((log, index) => {
+                    if (index === doc.draftLogs.length - 1) {
+                      return {
+                        ...log,
+                        cefr_data: {
+                          ...log.cefr_data,
+                          errors: mcpErrors
+                        }
+                      };
+                    }
+                    return log;
+                  });
+                  return { ...doc, draftLogs: updatedLogs };
+                }
+                return doc;
+              })
+            );
+            triggerToast(`MCP: ${mcpErrors.length} Fehler-Highlights geladen!`);
+          });
+
+          unlistenTasklist = await listen('mcp-update-tasklist', (event) => {
+            const mcpTasks = event.payload; // array of strings
+            console.log("Received MCP tasklist:", mcpTasks);
+
+            setDocuments(prevDocs =>
+              prevDocs.map(doc => {
+                if (doc.id === activeDocId) {
+                  const updatedLogs = doc.draftLogs.map((log, index) => {
+                    if (index === doc.draftLogs.length - 1) {
+                      // Map string array to basic checklist error objects
+                      const mappedErrors = mcpTasks.map((taskText, i) => ({
+                        id: `mcp_task_${Date.now()}_${i}`,
+                        category: "Semantik & Register",
+                        original: `Musteraufgabe ${i+1}`,
+                        replacement: taskText,
+                        explanation: "Korrekturaufgabe geladen vom KI-Assistenten."
+                      }));
+
+                      return {
+                        ...log,
+                        cefr_data: {
+                          ...log.cefr_data,
+                          errors: mappedErrors
+                        }
+                      };
+                    }
+                    return log;
+                  });
+                  return { ...doc, draftLogs: updatedLogs };
+                }
+                return doc;
+              })
+            );
+            triggerToast(`MCP: ${mcpTasks.length} Korrekturaufgaben geladen!`);
+          });
+
+          unlistenCefr = await listen('mcp-update-cefr', (event) => {
+            const cefrPayload = event.payload; // { cefr_level, score, ... }
+            console.log("Received MCP CEFR evaluation:", cefrPayload);
+            setDocuments(prevDocs =>
+              prevDocs.map(doc => {
+                if (doc.id === activeDocId) {
+                  const updatedLogs = doc.draftLogs.map((log, index) => {
+                    if (index === doc.draftLogs.length - 1) {
+                      return {
+                        ...log,
+                        cefr_data: {
+                          ...log.cefr_data,
+                          cefr_level: cefrPayload.cefr_level,
+                          score: cefrPayload.score,
+                          aufgabe: cefrPayload.aufgabe || log.cefr_data?.aufgabe,
+                          cohesion: cefrPayload.cohesion || log.cefr_data?.cohesion,
+                          vocabulary: cefrPayload.vocabulary || log.cefr_data?.vocabulary,
+                          grammar: cefrPayload.grammar || log.cefr_data?.grammar,
+                          spelling: cefrPayload.spelling || log.cefr_data?.spelling
+                        }
+                      };
+                    }
+                    return log;
+                  });
+                  return { ...doc, draftLogs: updatedLogs };
+                }
+                return doc;
+              })
+            );
+            triggerToast(`MCP: CEFR-Bewertung aktualisiert auf ${cefrPayload.cefr_level}!`);
+          });
+
+        } catch (e) {
+          console.error("Failed to setup Tauri MCP listeners:", e);
+        }
+      }
+    };
+
+    setupMcpListeners();
+
+    return () => {
+      if (unlistenHighlight) unlistenHighlight();
+      if (unlistenTasklist) unlistenTasklist();
+      if (unlistenCefr) unlistenCefr();
+    };
+  }, [activeDocId, documents]);
 
   const handleTextChange = (e) => {
     setDocuments(prevDocs =>
@@ -532,6 +656,15 @@ export default function App() {
                   <EyeOff className="w-4 h-4" />
                 </button>
 
+                {/* Local MCP Server Settings Trigger Button */}
+                <button
+                  onClick={() => setIsMcpSettingsOpen(true)}
+                  className="p-2 bg-white/2 hover:bg-white/5 rounded-full text-amber-400 hover:text-amber-300 hover:bg-amber-500/10 transition-all border border-white/5 flex items-center justify-center"
+                  title="Lokalen MCP-Server konfigurieren"
+                >
+                  <Cpu className="w-4 h-4 animate-pulse" />
+                </button>
+
                 {/* Main Save Draft Action CTA */}
                 <button
                   onClick={handleSaveDraft}
@@ -596,6 +729,12 @@ export default function App() {
         isOpen={isNewDocOpen}
         onClose={() => setIsNewDocOpen(false)}
         onCreateDocument={handleCreateDocument}
+      />
+
+      {/* MCP Connection Settings Modal */}
+      <McpSettingsModal
+        isOpen={isMcpSettingsOpen}
+        onClose={() => setIsMcpSettingsOpen(false)}
       />
 
       {/* Global Glassmorphic Notification/Toast Popups */}
