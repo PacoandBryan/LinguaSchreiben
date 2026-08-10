@@ -29,6 +29,23 @@ pub struct DocumentPayload {
     pub historical_cefr_scores: Vec<Value>,
 }
 
+/// Helper function to convert JSON Value to String representation for CSV
+fn json_val_to_string(val: &Value) -> String {
+    if let Some(s) = val.as_str() {
+        s.to_string()
+    } else if let Some(n) = val.as_f64() {
+        n.to_string()
+    } else if let Some(i) = val.as_i64() {
+        i.to_string()
+    } else if let Some(b) = val.as_bool() {
+        b.to_string()
+    } else if val.is_null() {
+        String::new()
+    } else {
+        val.to_string()
+    }
+}
+
 /// Helper function to get the vault directory path: ~/Documents/SchreibFlussVault/
 pub fn get_vault_dir() -> PathBuf {
     if let Ok(test_dir) = std::env::var("SCHREI_TEST_VAULT_DIR") {
@@ -114,8 +131,9 @@ pub fn save_draft(
     if path.exists() {
         if let Ok(file_content) = fs::read_to_string(&path) {
             let matter = Matter::<YAML>::new();
-            if let Ok(parsed) = matter.parse::<FrontMatter>(&file_content) {
-                frontmatter = parsed.data.unwrap_or_default();
+            let parsed: Result<ParsedEntity<FrontMatter>, _> = matter.parse(&file_content);
+            if let Ok(p) = parsed {
+                frontmatter = p.data.unwrap_or_default();
             }
         }
     }
@@ -185,34 +203,35 @@ pub fn export_analytics_csv() -> Result<String, String> {
 
             if let Ok(file_content) = fs::read_to_string(&path) {
                 let matter = Matter::<YAML>::new();
-                if let Ok(parsed) = matter.parse::<FrontMatter>(&file_content) {
-                    let frontmatter = parsed.data.unwrap_or_default();
+                let parsed: Result<ParsedEntity<FrontMatter>, _> = matter.parse(&file_content);
+                if let Ok(p) = parsed {
+                    let frontmatter = p.data.unwrap_or_default();
                     for log in frontmatter.draft_logs {
                         let timestamp = log.timestamp.clone().unwrap_or_default();
 
                         let cefr_level = log.cefr_data.get("cefr_level")
-                            .and_then(|v| v.as_str())
-                            .or_else(|| log.cefr_data.get("level").and_then(|v| v.as_str()))
+                            .or_else(|| log.cefr_data.get("level"))
+                            .and_then(|v: &Value| v.as_str())
                             .unwrap_or("");
 
                         let score = log.cefr_data.get("score")
-                            .map(|v| v.to_string())
+                            .map(json_val_to_string)
                             .unwrap_or_default();
 
                         let cohesion = log.cefr_data.get("cohesion")
-                            .map(|v| v.to_string())
+                            .map(json_val_to_string)
                             .unwrap_or_default();
 
                         let vocabulary = log.cefr_data.get("vocabulary")
-                            .map(|v| v.to_string())
+                            .map(json_val_to_string)
                             .unwrap_or_default();
 
                         let grammar = log.cefr_data.get("grammar")
-                            .map(|v| v.to_string())
+                            .map(json_val_to_string)
                             .unwrap_or_default();
 
                         let spelling = log.cefr_data.get("spelling")
-                            .map(|v| v.to_string())
+                            .map(json_val_to_string)
                             .unwrap_or_default();
 
                         writer.write_record(&[
