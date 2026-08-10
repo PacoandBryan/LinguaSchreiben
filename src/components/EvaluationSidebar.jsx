@@ -1,6 +1,7 @@
 import React from 'react';
-import { Award, History, Sparkles, AlertTriangle, CheckCircle, Flame } from 'lucide-react';
+import { Award, History, Sparkles, AlertTriangle, CheckCircle, Flame, Calendar } from 'lucide-react';
 import CefrGauge from './CefrGauge';
+import ScheduleLock from './ScheduleLock';
 
 export default function EvaluationSidebar({ activeDoc, onFixError }) {
   const activeLogs = activeDoc?.draftLogs || [];
@@ -86,7 +87,13 @@ export default function EvaluationSidebar({ activeDoc, onFixError }) {
       {/* Main scrolling sidebar body */}
       <div className="flex-1 overflow-y-auto space-y-5 p-4 relative z-10">
 
-        {/* 2. C1 Criteria Metric Sliders */}
+        {/* 2. Mandatory Monthly-Locked Streak Schedule */}
+        <div className="space-y-2">
+          <span className="text-[10px] font-black text-slate-400 tracking-widest uppercase block">Dein Schreib-Lernplan</span>
+          <ScheduleLock />
+        </div>
+
+        {/* 3. C1 Criteria Metric Sliders */}
         <div className="space-y-3.5">
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-black text-slate-400 tracking-widest uppercase">Kriterienbewertung</span>
@@ -110,7 +117,7 @@ export default function EvaluationSidebar({ activeDoc, onFixError }) {
           </div>
         </div>
 
-        {/* 3. Actionable Correction Task List */}
+        {/* 4. Actionable Correction Task List */}
         <div className="space-y-3.5">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-1.5">
@@ -178,7 +185,7 @@ export default function EvaluationSidebar({ activeDoc, onFixError }) {
           </div>
         </div>
 
-        {/* 4. Historical Draft Logs (Timeline) */}
+        {/* 5. Historical Draft Logs (Timeline) */}
         <div className="space-y-3">
           <div className="flex items-center space-x-2">
             <History className="w-4 h-4 text-slate-400" />

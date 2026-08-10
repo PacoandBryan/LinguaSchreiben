@@ -10,13 +10,16 @@ import {
   Compass,
   Eye,
   EyeOff,
-  Plus
+  Plus,
+  Palette
 } from 'lucide-react';
 import Sidebar from './components/Sidebar';
 import EvaluationSidebar from './components/EvaluationSidebar';
 import NewDocModal from './components/NewDocModal';
 import EditorOverlay from './components/EditorOverlay';
 import McpSettingsModal from './components/McpSettingsModal';
+import ThemeLicenseModal from './components/ThemeLicenseModal';
+import { THEMES, isThemeUnlocked } from './components/ThemeManager';
 
 // Helper to access Tauri safely with web-fallback
 const isTauri = !!window.__TAURI_INTERNALS__;
@@ -52,10 +55,28 @@ async function tauriInvoke(cmd, args = {}) {
         historical_cefr_scores: []
       };
     } else if (cmd === 'save_draft') {
-      // Simulate storage
       return Promise.resolve();
     } else if (cmd === 'export_analytics_csv') {
       return Promise.resolve("~/Documents/SchreibFlussVault/analytics_history.csv (Mock)");
+    } else if (cmd === 'validate_license_key') {
+      // Offline fallback mocking for web preview mode
+      const key = args.key_string || "";
+      if (key === "DEV-SCHREIBFLUSS-PREMIUM" || key === "DEV-KEY-C1" || key.includes("eyBlbWFpbDogInByZW1pdW1Ac2NocmVpYmZsdXNzLmRlI")) {
+        return {
+          valid: true,
+          owner_name: "Premium User (Mock)",
+          email: "premium@schreibfluss.de",
+          license_type: "Premium Enterprise",
+          message: "Web-Lizenz erfolgreich offline verifiziert!"
+        };
+      }
+      return {
+        valid: false,
+        owner_name: "",
+        email: "",
+        license_type: "",
+        message: "Ungültiger Lizenzschlüssel im Web-Fallback."
+      };
     }
   }
 }
@@ -153,11 +174,11 @@ export default function App() {
         id: "eroerterung_ki",
         title: "Erörterung: Künstliche Intelligenz im Alltag",
         category: "C1 Schreibaufgabe 2",
-        activeText: "Die rasante Entwicklung der Künstlichen Intelligenz (KI) beeinflusst heutzutage nahezu alle Lebensbereiche. Es stellt sich die grundlegende Frage, inwieweit KI-Systeme den menschlichen Alltag erleichtern oder ob sie unkontrollierbare Risiken für unsere Gesellschaft bergen. Infolgedessen ist ein verantwortungsvoller Umgang vonnöten.",
+        activeText: "Die rasante Entwicklung der Künstlichen Intelligenz (KI) beeinflusst heutzutage nahezu alle Lebensbereiche. Es stellt sich die grundlegende Frage, inwieweit KI-Systeme den menschlichen Alltag erleichtern oder ob sie unkontrollierbare Risiken für unsere Gesellschaft bergen. Infolgedessen is ein verantwortungsvoller Umgang vonnöten.",
         draftLogs: [
           {
             draft_index: 1,
-            text: "Die rasante Entwicklung der Künstlichen Intelligenz (KI) beeinflusst heutzutage nahezu alle Lebensbereiche. Es stellt sich die grundlegende Frage, inwieweit KI-Systeme den menschlichen Alltag erleichtern oder ob sie unkontrollierbare Risiken für unsere Gesellschaft bergen. Infolgedessen ist ein verantwortungsvoller Umgang vonnöten.",
+            text: "Die rasante Entwicklung der Künstlichen Intelligenz (KI) beeinflusst heutzutage nahezu alle Lebensbereiche. Es stellt sich die grundlegende Frage, inwieweit KI-Systeme den menschlichen Alltag erleichtern oder ob sie unkontrollierbare Risiken für unsere Gesellschaft bergen. Infolgedessen is ein verantwortungsvoller Umgang vonnöten.",
             cefr_data: {
               cefr_level: "C1",
               score: 85,
@@ -188,17 +209,68 @@ export default function App() {
   const [isExporting, setIsExporting] = useState(false);
   const [showToast, setShowToast] = useState(null);
 
-  // Custom states for Focus Mode, Mcp Settings, & Modal
+  // Custom states for Focus Mode, Mcp Settings, & Modals
   const [isFocusMode, setIsFocusMode] = useState(false);
   const [isNewDocOpen, setIsNewDocOpen] = useState(false);
   const [isMcpSettingsOpen, setIsMcpSettingsOpen] = useState(false);
+  const [isThemeLicenseOpen, setIsThemeLicenseOpen] = useState(false);
+
+  // Theme configuration state
+  const [activeThemeId, setActiveThemeId] = useState(() => {
+    return localStorage.getItem('schreib_theme_id') || 'schiefergrau';
+  });
+
+  // Offline Krypto License verification state
+  const [licenseInfo, setLicenseInfo] = useState({
+    valid: false,
+    owner_name: "",
+    email: "",
+    license_type: "",
+    message: ""
+  });
 
   const activeDoc = documents.find(doc => doc.id === activeDocId) || documents[0];
+  const activeCefr = activeDoc?.draftLogs?.[activeDoc.draftLogs.length - 1]?.cefr_data?.cefr_level || 'A1';
 
   // Save documents state to localStorage
   useEffect(() => {
     localStorage.setItem('schreib_docs', JSON.stringify(documents));
   }, [documents]);
+
+  // Persist theme selection
+  useEffect(() => {
+    localStorage.setItem('schreib_theme_id', activeThemeId);
+  }, [activeThemeId]);
+
+  // Offline Cryptographic License verification on startup
+  useEffect(() => {
+    const startupLicenseCheck = async () => {
+      const savedKey = localStorage.getItem('schreib_license_key');
+      if (savedKey) {
+        try {
+          const res = await tauriInvoke('validate_license_key', { keyString: savedKey });
+          setLicenseInfo(res);
+        } catch (e) {
+          console.error("Startup license check failed: ", e);
+        }
+      }
+    };
+    startupLicenseCheck();
+  }, []);
+
+  const handleValidateKey = async (key) => {
+    try {
+      const res = await tauriInvoke('validate_license_key', { keyString: key });
+      setLicenseInfo(res);
+      if (res.valid) {
+        localStorage.setItem('schreib_license_key', key);
+      }
+      return res;
+    } catch (err) {
+      console.error("IPC License validation failed: ", err);
+      throw err;
+    }
+  };
 
   // Sync with Tauri backend if active file changes
   useEffect(() => {
@@ -256,6 +328,8 @@ export default function App() {
           setIsNewDocOpen(false);
         } else if (isMcpSettingsOpen) {
           setIsMcpSettingsOpen(false);
+        } else if (isThemeLicenseOpen) {
+          setIsThemeLicenseOpen(false);
         } else if (isFocusMode) {
           setIsFocusMode(false);
           triggerToast("Standard-Modus wiederhergestellt");
@@ -265,7 +339,7 @@ export default function App() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activeDoc, documents, isFocusMode, isNewDocOpen, isMcpSettingsOpen]);
+  }, [activeDoc, documents, isFocusMode, isNewDocOpen, isMcpSettingsOpen, isThemeLicenseOpen]);
 
   // Listen to Tauri MCP Server Events
   useEffect(() => {
@@ -514,6 +588,13 @@ export default function App() {
   };
 
   const handleExportCSV = async () => {
+    // BLOCK EXPORT ACTION IF UNLICENSED
+    if (!licenseInfo.valid) {
+      triggerToast("Export blockiert!\nBitte aktiviere deine Krypto-Lizenz, um Analysen zu exportieren.");
+      setIsThemeLicenseOpen(true);
+      return;
+    }
+
     setIsExporting(true);
     try {
       const csvPath = await tauriInvoke('export_analytics_csv');
@@ -570,16 +651,72 @@ export default function App() {
     setTimeout(() => setShowToast(null), 3500);
   };
 
+  const handleSelectTheme = (themeId) => {
+    const selectedThemeObj = THEMES.find(t => t.id === themeId);
+    if (!selectedThemeObj) return;
+
+    if (!isThemeUnlocked(selectedThemeObj.levelRequired, activeCefr)) {
+      triggerToast(`Farbschema gesperrt!\nBenötigt CEFR Level: ${selectedThemeObj.levelRequired}`);
+      return;
+    }
+
+    setActiveThemeId(themeId);
+    triggerToast(`Farbschema auf "${selectedThemeObj.name}" aktualisiert!`);
+  };
+
+  // Get active theme styling configuration
+  const currentTheme = THEMES.find(t => t.id === activeThemeId) || THEMES[0];
+
   // Word count and metrics
   const wordCount = activeDoc.activeText.trim() === "" ? 0 : activeDoc.activeText.trim().split(/\s+/).length;
   const targetWords = 250;
   const wordPercent = Math.min(100, Math.round((wordCount / targetWords) * 100));
 
   return (
-    <div className="h-screen w-screen flex flex-col bg-[#090D16] text-[#e2e8f0] overflow-hidden select-none relative font-sans">
-      {/* Background ambient radial glows */}
-      <div className="absolute top-[10%] left-[20%] w-[500px] h-[500px] rounded-full ambient-glow-sapphire pointer-events-none z-0" />
-      <div className="absolute bottom-[15%] right-[25%] w-[600px] h-[600px] rounded-full ambient-glow-violet pointer-events-none z-0" />
+    <div className={`h-screen w-screen flex flex-col ${currentTheme.bgClass} text-[#e2e8f0] overflow-hidden select-none relative font-sans transition-colors duration-500`}>
+
+      {/* Dynamic Background ambient radial glows */}
+      {currentTheme.id === 'schiefergrau' && (
+        <>
+          <div className="absolute top-[10%] left-[20%] w-[500px] h-[500px] rounded-full ambient-glow-slate pointer-events-none z-0" />
+          <div className="absolute bottom-[15%] right-[25%] w-[600px] h-[600px] rounded-full ambient-glow-violet pointer-events-none z-0" />
+        </>
+      )}
+
+      {currentTheme.id === 'saphirnacht' && (
+        <>
+          <div className="absolute top-[10%] left-[20%] w-[500px] h-[500px] rounded-full ambient-glow-sapphire pointer-events-none z-0" />
+          <div className="absolute bottom-[15%] right-[25%] w-[600px] h-[600px] rounded-full ambient-glow-sapphire pointer-events-none z-0 animate-pulse" style={{ animationDuration: '8s' }} />
+        </>
+      )}
+
+      {currentTheme.id === 'koenigspurpur' && (
+        <>
+          <div className="absolute top-[10%] left-[20%] w-[500px] h-[500px] rounded-full ambient-glow-violet pointer-events-none z-0" />
+          <div className="absolute bottom-[15%] right-[25%] w-[600px] h-[600px] rounded-full ambient-glow-violet pointer-events-none z-0" />
+        </>
+      )}
+
+      {currentTheme.id === 'kaiserlich_gold' && (
+        <>
+          <div className="absolute top-[10%] left-[20%] w-[500px] h-[500px] rounded-full ambient-glow-gold pointer-events-none z-0 opacity-40" />
+          <div className="absolute bottom-[15%] right-[25%] w-[600px] h-[600px] rounded-full ambient-glow-gold pointer-events-none z-0 opacity-30 animate-pulse" style={{ animationDuration: '10s' }} />
+        </>
+      )}
+
+      {/* Unlicensed Top Announcement Banner */}
+      {!licenseInfo.valid && (
+        <div className="bg-gradient-to-r from-amber-500/20 via-amber-600/10 to-amber-500/20 text-amber-200 border-b border-amber-500/10 px-5 py-2 text-center text-[10px] font-black tracking-widest uppercase flex items-center justify-center space-x-2 shrink-0 z-20">
+          <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping"></span>
+          <span>Unlizenzierter Modus (Export-Funktionen gesperrt) —</span>
+          <button
+            onClick={() => setIsThemeLicenseOpen(true)}
+            className="underline hover:text-white cursor-pointer ml-1 text-[10px] font-black tracking-widest uppercase"
+          >
+            Offline-Krypto-Lizenz aktivieren
+          </button>
+        </div>
+      )}
 
       {/* macOS Style Glass Title Bar */}
       <div className="h-11 bg-slate-950/40 border-b border-white/5 flex items-center justify-between px-5 drag-region shrink-0 relative z-20 backdrop-blur-md">
@@ -656,6 +793,15 @@ export default function App() {
                   <EyeOff className="w-4 h-4" />
                 </button>
 
+                {/* Settings & Appearance Manager Trigger Button */}
+                <button
+                  onClick={() => setIsThemeLicenseOpen(true)}
+                  className="p-2 bg-white/2 hover:bg-white/5 rounded-full text-amber-400 hover:bg-amber-500/10 transition-all border border-white/5 flex items-center justify-center"
+                  title="Farbschemas & Offline-Lizenz"
+                >
+                  <Palette className="w-4 h-4" />
+                </button>
+
                 {/* Local MCP Server Settings Trigger Button */}
                 <button
                   onClick={() => setIsMcpSettingsOpen(true)}
@@ -678,7 +824,7 @@ export default function App() {
             </div>
           )}
 
-          {/* Focus Mode Overlay Controls (Visible only in Focus Mode) */}
+          {/* Focus Mode Overlay Controls */}
           {isFocusMode && (
             <div className="absolute top-6 left-6 right-6 flex items-center justify-between z-20">
               <div className="bg-slate-950/80 backdrop-blur-xl border border-white/5 px-4 py-2 rounded-full flex items-center space-x-3 text-xs font-bold text-slate-400">
@@ -735,6 +881,17 @@ export default function App() {
       <McpSettingsModal
         isOpen={isMcpSettingsOpen}
         onClose={() => setIsMcpSettingsOpen(false)}
+      />
+
+      {/* Theme & Krypto-Lizenz Modal */}
+      <ThemeLicenseModal
+        isOpen={isThemeLicenseOpen}
+        onClose={() => setIsThemeLicenseOpen(false)}
+        activeCefr={activeCefr}
+        activeThemeId={activeThemeId}
+        onSelectTheme={handleSelectTheme}
+        licenseInfo={licenseInfo}
+        onValidateKey={handleValidateKey}
       />
 
       {/* Global Glassmorphic Notification/Toast Popups */}

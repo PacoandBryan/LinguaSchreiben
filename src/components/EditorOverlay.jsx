@@ -4,12 +4,20 @@ import { AlertCircle, Check, ArrowRight } from 'lucide-react';
 export default function EditorOverlay({ text, onChange, errors = [], onFixError }) {
   const textareaRef = useRef(null);
   const backdropRef = useRef(null);
+  const layer2Ref = useRef(null);
 
-  // Sync scroll positions from textarea to backdrop
+  // Sync scroll positions from textarea to backdrop and Layer 2
   const handleScroll = () => {
-    if (textareaRef.current && backdropRef.current) {
-      backdropRef.current.scrollTop = textareaRef.current.scrollTop;
-      backdropRef.current.scrollLeft = textareaRef.current.scrollLeft;
+    if (textareaRef.current) {
+      const { scrollTop, scrollLeft } = textareaRef.current;
+      if (backdropRef.current) {
+        backdropRef.current.scrollTop = scrollTop;
+        backdropRef.current.scrollLeft = scrollLeft;
+      }
+      if (layer2Ref.current) {
+        layer2Ref.current.scrollTop = scrollTop;
+        layer2Ref.current.scrollLeft = scrollLeft;
+      }
     }
   };
 
@@ -147,11 +155,7 @@ export default function EditorOverlay({ text, onChange, errors = [], onFixError 
         {/* Both layers wrapper */}
         <div className="flex-1 relative overflow-hidden">
 
-          {/* Layer 1 (Foreground): Interactive Textarea with transparent font colors, but regular cursor, background, etc. */}
-          {/* Wait, the standard way is: the text inside the textarea is visible and opaque, and the highlight layer is BEHIND it. */}
-          {/* Let's configure Textarea in front: text is visible, but background is transparent. Backdrop is behind: matching text is transparent, but background/border of spans are visible! */}
-          {/* This is the most robust combination. It keeps the cursor, selection, typing, everything perfectly native. */}
-
+          {/* Layer 1 (Foreground): Interactive Textarea with transparent font colors */}
           {/* Back Overlay Layer (positioned behind textarea) */}
           <div
             ref={backdropRef}
@@ -180,10 +184,9 @@ export default function EditorOverlay({ text, onChange, errors = [], onFixError 
             })}
           </div>
 
-          {/* Layer 2 (Foreground Overlay): Catch hovering events on highlighted ranges! */}
-          {/* To catch hover events, we can duplicate the segments layer on TOP of the textarea with pointer-events-none, EXCEPT for the highlight spans which get pointer-events-auto! */}
-          {/* The normal text in this layer is transparent, so it doesn't block visibility of anything. */}
+          {/* Layer 2 (Foreground Overlay): Catch hovering events on highlighted ranges */}
           <div
+            ref={layer2Ref}
             className="absolute inset-0 overflow-y-auto whitespace-pre-wrap break-words font-mono text-sm tracking-wide leading-relaxed p-0 pointer-events-none z-20"
             style={{
               lineHeight: '1.75rem',

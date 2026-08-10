@@ -102,15 +102,15 @@ export default function CefrGauge({ score = 0, cefrLevel = 'C1' }) {
         />
 
         {/* Tick labels */}
-        <text x="25" y="128" fill="#64748b" className="text-[9px] font-black tracking-tighter" textAnchor="middle">A1</text>
-        <text x="32" y="65" fill="#3b82f6" className="text-[9px] font-black tracking-tighter" textAnchor="middle">A2</text>
-        <text x="64" y="38" fill="#06b6d4" className="text-[9px] font-black tracking-tighter" textAnchor="middle">B1</text>
-        <text x="156" y="38" fill="#10b981" className="text-[9px] font-black tracking-tighter" textAnchor="middle">B2</text>
-        <text x="188" y="65" fill="#f59e0b" className="text-[9px] font-black tracking-tighter" textAnchor="middle">C1</text>
-        <text x="195" y="128" fill="#8b5cf6" className="text-[9px] font-black tracking-tighter" textAnchor="middle">C2</text>
+        <text x="25" y="128" fill="#64748b" className="text-[9px] font-black tracking-tighter animate-fade-in" textAnchor="middle">A1</text>
+        <text x="32" y="65" fill="#3b82f6" className="text-[9px] font-black tracking-tighter animate-fade-in" textAnchor="middle">A2</text>
+        <text x="64" y="38" fill="#06b6d4" className="text-[9px] font-black tracking-tighter animate-fade-in" textAnchor="middle">B1</text>
+        <text x="156" y="38" fill="#10b981" className="text-[9px] font-black tracking-tighter animate-fade-in" textAnchor="middle">B2</text>
+        <text x="188" y="65" fill="#f59e0b" className="text-[9px] font-black tracking-tighter animate-fade-in" textAnchor="middle">C1</text>
+        <text x="195" y="128" fill="#8b5cf6" className="text-[9px] font-black tracking-tighter animate-fade-in" textAnchor="middle">C2</text>
 
         {/* Central dial hub */}
-        <circle cx="110" cy="110" r="16" fill="#090D16" stroke="rgba(255, 255, 255, 0.12)" strokeWidth="2.5" />
+        <circle cx="110" cy="110" r="16" fill="#090D16" stroke="rgba(255, 255, 255, 0.12)" strokeWidth="2.5" className="theme-hub-bg" />
         <circle cx="110" cy="110" r="7" fill={activeColor} className="transition-colors duration-500" />
 
         {/* Animated dynamic needle */}
