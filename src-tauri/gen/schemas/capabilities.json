@@ -1,0 +1,1 @@
+{"default":{"identifier":"default","description":"Default capability for SchreibFluss C1","local":true,"windows":["main"],"permissions":["core:window:default","shell:default"]}}

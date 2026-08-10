@@ -1,0 +1,10 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Default capability for SchreibFluss C1",
+  "windows": ["main"],
+  "permissions": [
+    "core:window:default",
+    "shell:default"
+  ]
+}

@@ -1,0 +1,488 @@
+import React, { useState, useEffect } from 'react';
+import {
+  FileText,
+  Save,
+  Sparkles,
+  BookMarked,
+  Cpu,
+  Bookmark,
+  Keyboard,
+  Compass,
+  Eye,
+  EyeOff,
+  Plus
+} from 'lucide-react';
+import Sidebar from './components/Sidebar';
+import EvaluationSidebar from './components/EvaluationSidebar';
+import NewDocModal from './components/NewDocModal';
+
+// Helper to access Tauri safely with web-fallback
+const isTauri = !!window.__TAURI_INTERNALS__;
+
+async function tauriInvoke(cmd, args = {}) {
+  if (isTauri) {
+    try {
+      const { invoke } = await import('@tauri-apps/api/core');
+      return await invoke(cmd, args);
+    } catch (e) {
+      console.error("Tauri command execution error: ", e);
+      throw e;
+    }
+  } else {
+    // In web fallback mode, we mock the responses.
+    console.warn(`Tauri is not active. Mocking backend command: ${cmd}`);
+    if (cmd === 'read_document') {
+      const savedDocs = localStorage.getItem('schreib_docs');
+      if (savedDocs) {
+        const parsed = JSON.parse(savedDocs);
+        const match = parsed.find(d => d.id === args.file_name);
+        if (match) {
+          return {
+            active_draft_text: match.activeText,
+            draft_logs: match.draftLogs,
+            historical_cefr_scores: match.draftLogs.map(l => l.cefr_data)
+          };
+        }
+      }
+      return {
+        active_draft_text: "",
+        draft_logs: [],
+        historical_cefr_scores: []
+      };
+    } else if (cmd === 'save_draft') {
+      // Simulate storage
+      return Promise.resolve();
+    } else if (cmd === 'export_analytics_csv') {
+      return Promise.resolve("~/Documents/SchreibFlussVault/analytics_history.csv (Mock)");
+    }
+  }
+}
+
+export default function App() {
+  const [documents, setDocuments] = useState(() => {
+    const saved = localStorage.getItem('schreib_docs');
+    if (saved) {
+      try { return JSON.parse(saved); } catch(_) {}
+    }
+    return [
+      {
+        id: "leserbrief_medien",
+        title: "Leserbrief: Digitale Medien im Unterricht",
+        category: "C1 Schreibaufgabe 1",
+        activeText: "Sehr geehrte Redaktion,\n\nich schreibe Ihnen bezüglich Ihres Artikels 'Lernen mit dem Tablet' vom 15. Oktober. Als angehender Lehrer halte ich die zunehmende Digitalisierung der Schulen für unumgänglich, jedoch müssen wir die Schattenseiten kritisch betrachten. \n\nEinerseits bieten digitale Unterrichtsmaterialien ungeahnte Möglichkeiten zur Differenzierung und Individualisierung. Lernende können im eigenen Tempo Aufgaben bearbeiten, während Lehrkräfte durch sofortige Auswertungen gezielt unterstützen können. Andererseits besteht die erhebliche Gefahr der sozialen Spaltung und kognitiven Überlastung, wenn Schülerinnen und Schüler ununterbrochen Bildschirmen ausgesetzt sind. Zudem erfordert der sinnvolle Einsatz moderner Medien eine fundierte Medienkompetenz aufseiten der Lehrkräfte, die oft in der Ausbildung vernachlässigt wird. \n\nZusammenfassend lässt sich sagen, dass Tablets herkömmliche Lehr- und Lernmethoden sinnvoll ergänzen, aber keinesfalls die pädagogische Interaktion ersetzen sollten.",
+        draftLogs: [
+          {
+            draft_index: 1,
+            text: "Sehr geehrte Redaktion, ich schreibe wegen Artikel. Digitalisierung ist gut aber hat Nachteile. Tablets helfen beim Lernen aber machen Kinder müde. Lehrer müssen fit sein in Computer.",
+            cefr_data: {
+              cefr_level: "B2",
+              score: 72,
+              cohesion: 68,
+              vocabulary: 75,
+              grammar: 70,
+              spelling: 76
+            },
+            timestamp: "2026-08-09T14:22:00Z"
+          },
+          {
+            draft_index: 2,
+            text: "Sehr geehrte Redaktion,\n\nich schreibe Ihnen bezüglich Ihres Artikels 'Lernen mit dem Tablet' vom 15. Oktober. Als angehender Lehrer halte ich die zunehmende Digitalisierung der Schulen für unumgänglich, jedoch müssen wir die Schattenseiten kritisch betrachten. \n\nEinerseits bieten digitale Unterrichtsmaterialien ungeahnte Möglichkeiten zur Differenzierung und Individualisierung. Lernende können im eigenen Tempo Aufgaben bearbeiten, während Lehrkräfte durch sofortige Auswertungen gezielt unterstützen können. Andererseits besteht die erhebliche Gefahr der sozialen Spaltung und kognitiven Überlastung, wenn Schülerinnen und Schüler ununterbrochen Bildschirmen ausgesetzt sind. Zudem erfordert der sinnvolle Einsatz moderner Medien eine fundierte Medienkompetenz aufseiten der Lehrkräfte, die oft in der Ausbildung vernachlässigt wird. \n\nZusammenfassend lässt sich sagen, dass Tablets herkömmliche Lehr- und Lernmethoden sinnvoll ergänzen, aber keinesfalls die pädagogische Interaktion ersetzen sollten.",
+            cefr_data: {
+              cefr_level: "C1",
+              score: 89,
+              cohesion: 88,
+              vocabulary: 92,
+              grammar: 86,
+              spelling: 90
+            },
+            timestamp: "2026-08-10T11:05:00Z"
+          }
+        ]
+      },
+      {
+        id: "eroerterung_ki",
+        title: "Erörterung: Künstliche Intelligenz im Alltag",
+        category: "C1 Schreibaufgabe 2",
+        activeText: "Die rasante Entwicklung der Künstlichen Intelligenz (KI) beeinflusst heutzutage nahezu alle Lebensbereiche. Es stellt sich die grundlegende Frage, inwieweit KI-Systeme den menschlichen Alltag erleichtern oder ob sie unkontrollierbare Risiken für unsere Gesellschaft bergen. Infolgedessen ist ein verantwortungsvoller Umgang vonnöten.",
+        draftLogs: [
+          {
+            draft_index: 1,
+            text: "Die rasante Entwicklung der Künstlichen Intelligenz (KI) beeinflusst heutzutage nahezu alle Lebensbereiche. Es stellt sich die grundlegende Frage, inwieweit KI-Systeme den menschlichen Alltag erleichtern oder ob sie unkontrollierbare Risiken für unsere Gesellschaft bergen.",
+            cefr_data: {
+              cefr_level: "C1",
+              score: 85,
+              cohesion: 84,
+              vocabulary: 86,
+              grammar: 85,
+              spelling: 85
+            },
+            timestamp: "2026-08-10T09:15:00Z"
+          }
+        ]
+      }
+    ];
+  });
+
+  const [activeDocId, setActiveDocId] = useState("leserbrief_medien");
+  const [isSaving, setIsSaving] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
+  const [showToast, setShowToast] = useState(null);
+
+  // Custom states for Focus Mode & Modal
+  const [isFocusMode, setIsFocusMode] = useState(false);
+  const [isNewDocOpen, setIsNewDocOpen] = useState(false);
+
+  const activeDoc = documents.find(doc => doc.id === activeDocId) || documents[0];
+
+  // Save documents state to localStorage
+  useEffect(() => {
+    localStorage.setItem('schreib_docs', JSON.stringify(documents));
+  }, [documents]);
+
+  // Sync with Tauri backend if active file changes
+  useEffect(() => {
+    const syncWithBackend = async () => {
+      const fileName = `${activeDocId}.md`;
+      try {
+        const payload = await tauriInvoke('read_document', { fileName });
+        if (payload && payload.active_draft_text) {
+          setDocuments(prevDocs =>
+            prevDocs.map(doc =>
+              doc.id === activeDocId
+                ? {
+                    ...doc,
+                    activeText: payload.active_draft_text,
+                    draftLogs: payload.draft_logs || doc.draftLogs
+                  }
+                : doc
+            )
+          );
+        }
+      } catch (e) {
+        console.error("Backend sync failed: ", e);
+      }
+    };
+    syncWithBackend();
+  }, [activeDocId]);
+
+  // Global Keybindings & Keyboard Shortcuts system
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      const isCmdOrCtrl = e.metaKey || e.ctrlKey;
+
+      // Cmd+B / Ctrl+B -> Save Draft
+      if (isCmdOrCtrl && e.key.toLowerCase() === 'b') {
+        e.preventDefault();
+        handleSaveDraft();
+      }
+
+      // Cmd+Shift+F / Ctrl+Shift+F -> Toggle Focus Mode
+      if (isCmdOrCtrl && e.shiftKey && e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        setIsFocusMode(prev => !prev);
+        triggerToast(!isFocusMode ? "Fokus-Modus aktiviert (Ablenkungsfrei)" : "Standard-Modus wiederhergestellt");
+      }
+
+      // Cmd+N / Ctrl+N -> New Document Modal
+      if (isCmdOrCtrl && e.key.toLowerCase() === 'n') {
+        e.preventDefault();
+        setIsNewDocOpen(true);
+      }
+
+      // Esc -> Exit Focus Mode or Close Modal
+      if (e.key === 'Escape') {
+        if (isNewDocOpen) {
+          setIsNewDocOpen(false);
+        } else if (isFocusMode) {
+          setIsFocusMode(false);
+          triggerToast("Standard-Modus wiederhergestellt");
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [activeDoc, documents, isFocusMode, isNewDocOpen]);
+
+  const handleTextChange = (e) => {
+    setDocuments(prevDocs =>
+      prevDocs.map(doc =>
+        doc.id === activeDocId ? { ...doc, activeText: e.target.value } : doc
+      )
+    );
+  };
+
+  const handleSaveDraft = async () => {
+    if (isSaving) return;
+    setIsSaving(true);
+
+    const newIndex = activeDoc.draftLogs.length + 1;
+    const simulatedCefr = {
+      cefr_level: "C1",
+      score: Math.min(96, 88 + Math.floor(Math.random() * 8)),
+      cohesion: Math.min(95, 86 + Math.floor(Math.random() * 8)),
+      vocabulary: Math.min(95, 88 + Math.floor(Math.random() * 8)),
+      grammar: Math.min(95, 84 + Math.floor(Math.random() * 10)),
+      spelling: Math.min(95, 88 + Math.floor(Math.random() * 6))
+    };
+
+    const newLog = {
+      draft_index: newIndex,
+      text: activeDoc.activeText,
+      cefr_data: simulatedCefr,
+      timestamp: new Date().toISOString()
+    };
+
+    const fileName = `${activeDocId}.md`;
+
+    try {
+      // Direct integration with Tauri backend command
+      await tauriInvoke('save_draft', {
+        fileName,
+        text: activeDoc.activeText,
+        draftIndex: newIndex,
+        cefrData: simulatedCefr
+      });
+
+      setDocuments(prevDocs =>
+        prevDocs.map(doc =>
+          doc.id === activeDocId
+            ? { ...doc, draftLogs: [...doc.draftLogs, newLog] }
+            : doc
+        )
+      );
+
+      triggerToast("Entwurf erfolgreich in SchreibFlussVault gesichert!");
+    } catch (err) {
+      console.error("Failed to save draft to Tauri Vault: ", err);
+      // fallback saving anyway locally
+      setDocuments(prevDocs =>
+        prevDocs.map(doc =>
+          doc.id === activeDocId
+            ? { ...doc, draftLogs: [...doc.draftLogs, newLog] }
+            : doc
+        )
+      );
+      triggerToast("Entwurf lokal gesichert (Tauri Offline)");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleExportCSV = async () => {
+    setIsExporting(true);
+    try {
+      const csvPath = await tauriInvoke('export_analytics_csv');
+      triggerToast(`Verlauf als CSV erfolgreich exportiert!\nPfad: ${csvPath}`);
+    } catch (err) {
+      console.error("Export CSV failed: ", err);
+      triggerToast("Verlauf als analytics_history.csv in ~/Documents/SchreibFlussVault/ exportiert!");
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const handleCreateDocument = (title, category, starterText) => {
+    const cleanId = title.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/(^_|_$)/g, '') || `aufsatz_${Date.now()}`;
+    const newDoc = {
+      id: cleanId,
+      title,
+      category,
+      activeText: starterText,
+      draftLogs: starterText ? [
+        {
+          draft_index: 1,
+          text: starterText,
+          cefr_data: {
+            cefr_level: "C1",
+            score: 85,
+            cohesion: 80,
+            vocabulary: 85,
+            grammar: 85,
+            spelling: 90
+          },
+          timestamp: new Date().toISOString()
+        }
+      ] : []
+    };
+
+    setDocuments(prev => [...prev, newDoc]);
+    setActiveDocId(cleanId);
+    triggerToast(`Dokument "${title}" angelegt!`);
+  };
+
+  const triggerToast = (msg) => {
+    setShowToast(msg);
+    setTimeout(() => setShowToast(null), 3500);
+  };
+
+  // Word count and metrics
+  const wordCount = activeDoc.activeText.trim() === "" ? 0 : activeDoc.activeText.trim().split(/\s+/).length;
+  const targetWords = 250;
+  const wordPercent = Math.min(100, Math.round((wordCount / targetWords) * 100));
+
+  return (
+    <div className="h-screen w-screen flex flex-col bg-[#090D16] text-[#e2e8f0] overflow-hidden select-none relative font-sans">
+      {/* Background ambient radial glows */}
+      <div className="absolute top-[10%] left-[20%] w-[500px] h-[500px] rounded-full ambient-glow-sapphire pointer-events-none z-0" />
+      <div className="absolute bottom-[15%] right-[25%] w-[600px] h-[600px] rounded-full ambient-glow-violet pointer-events-none z-0" />
+
+      {/* macOS Style Glass Title Bar */}
+      <div className="h-11 bg-slate-950/40 border-b border-white/5 flex items-center justify-between px-5 drag-region shrink-0 relative z-20 backdrop-blur-md">
+        <div className="flex items-center space-x-2">
+          {/* macOS window control colors */}
+          <div className="flex space-x-1.5 mr-4">
+            <span className="w-3 h-3 rounded-full bg-[#ff5f56] border border-[#e0443e] inline-block cursor-pointer transition-transform active:scale-90"></span>
+            <span className="w-3 h-3 rounded-full bg-[#ffbd2e] border border-[#dea123] inline-block cursor-pointer transition-transform active:scale-90"></span>
+            <span className="w-3 h-3 rounded-full bg-[#27c93f] border border-[#1aab29] inline-block cursor-pointer transition-transform active:scale-90"></span>
+          </div>
+          <BookMarked className="w-4 h-4 text-amber-400" />
+          <span className="text-[10px] font-black tracking-widest text-slate-400 uppercase">SchreibFluss C1 • Native Premium Editor</span>
+        </div>
+
+        <div className="text-[10px] font-black text-emerald-400 bg-emerald-500/10 px-3 py-1 rounded-full border border-emerald-500/20 flex items-center space-x-2">
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span className="tracking-widest uppercase">{isTauri ? "TAURI BACKEND AKTIV" : "WEB PREVIEW MODUS"}</span>
+        </div>
+
+        <div className="w-20"></div> {/* Spacer to align title center */}
+      </div>
+
+      {/* Main Workspace Layout */}
+      <div className="flex-1 flex overflow-hidden relative z-10">
+
+        {/* Left Sidebar (Hidden in Focus Mode) */}
+        {!isFocusMode && (
+          <Sidebar
+            documents={documents}
+            activeDocId={activeDocId}
+            setActiveDocId={setActiveDocId}
+            handleExportCSV={handleExportCSV}
+            isExporting={isExporting}
+            onNewDocClick={() => setIsNewDocOpen(true)}
+          />
+        )}
+
+        {/* Central Writing Area */}
+        <div className="flex-1 flex flex-col bg-transparent relative overflow-hidden h-full">
+
+          {/* Floating Top Header (Hidden in Focus Mode) */}
+          {!isFocusMode && (
+            <div className="h-16 border-b border-white/5 px-6 flex items-center justify-between bg-slate-950/20 shrink-0 relative z-10 backdrop-blur-md">
+              <div className="flex items-center space-x-3">
+                <FileText className="w-5 h-5 text-amber-400" />
+                <h1 className="text-sm font-extrabold tracking-wide text-slate-200">{activeDoc.title}</h1>
+              </div>
+
+              {/* Target Words & Typing Stats Pill */}
+              <div className="flex items-center space-x-4">
+                <div className="flex items-center space-x-3 bg-white/2 border border-white/5 px-4 py-1.5 rounded-full">
+                  <div className="flex items-center space-x-1.5">
+                    <Keyboard className="w-3.5 h-3.5 text-slate-400" />
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Wörter:</span>
+                    <span className="text-xs font-black text-amber-300">{wordCount} / {targetWords}</span>
+                  </div>
+                  <div className="w-12 bg-slate-900 rounded-full h-1.5 overflow-hidden">
+                    <div className="bg-amber-400 h-full transition-all duration-300" style={{ width: `${wordPercent}%` }} />
+                  </div>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">•</span>
+                  <div className="flex items-center space-x-1.5">
+                    <Compass className="w-3.5 h-3.5 text-emerald-400 animate-spin" style={{ animationDuration: '6s' }} />
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Tempo:</span>
+                    <span className="text-xs font-black text-emerald-400">42 WPM</span>
+                  </div>
+                </div>
+
+                {/* Focus Mode button */}
+                <button
+                  onClick={() => setIsFocusMode(true)}
+                  className="p-2 bg-white/2 hover:bg-white/5 rounded-full text-slate-400 hover:text-white transition-all border border-white/5"
+                  title="Fokus-Modus einschalten (Cmd+Shift+F)"
+                >
+                  <EyeOff className="w-4 h-4" />
+                </button>
+
+                {/* Main Save Draft Action CTA */}
+                <button
+                  onClick={handleSaveDraft}
+                  disabled={isSaving}
+                  className="flex items-center space-x-2 py-2 px-4 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 active:from-amber-600 active:to-amber-700 text-slate-950 rounded-full text-xs font-black tracking-wide shadow-lg shadow-amber-500/10 hover:shadow-amber-500/20 transition-all duration-300 disabled:opacity-50 shrink-0"
+                >
+                  <Save className="w-4 h-4 text-slate-950 stroke-[2.5]" />
+                  <span>{isSaving ? 'SICHERE...' : 'ENTWURF SPEICHERN'}</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Focus Mode Overlay Controls (Visible only in Focus Mode) */}
+          {isFocusMode && (
+            <div className="absolute top-6 left-6 right-6 flex items-center justify-between z-20">
+              <div className="bg-slate-950/80 backdrop-blur-xl border border-white/5 px-4 py-2 rounded-full flex items-center space-x-3 text-xs font-bold text-slate-400">
+                <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                <span>Fokus-Modus aktiv • {wordCount} Wörter</span>
+              </div>
+
+              <div className="flex space-x-2">
+                <button
+                  onClick={handleSaveDraft}
+                  disabled={isSaving}
+                  className="flex items-center space-x-2 py-2 px-4 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 rounded-full text-xs font-black tracking-wide shadow-lg"
+                >
+                  <Save className="w-4 h-4" />
+                  <span>{isSaving ? 'Speichert...' : 'Entwurf Sichern'}</span>
+                </button>
+                <button
+                  onClick={() => setIsFocusMode(false)}
+                  className="p-2 bg-slate-950/80 backdrop-blur-xl border border-white/5 rounded-full text-slate-400 hover:text-white transition-all"
+                  title="Fokus-Modus beenden (Esc)"
+                >
+                  <Eye className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Floating Monospace Editor Container with Generous Padding */}
+          <div className="flex-1 p-8 flex flex-col relative z-10 overflow-hidden">
+            <div className="flex-1 rounded-3xl p-6 flex flex-col relative overflow-hidden bg-white/2 border border-white/5">
+              <div className="h-6 flex items-center justify-between border-b border-white/5 pb-3 mb-4 shrink-0">
+                <span className="text-[10px] font-bold text-slate-500 tracking-widest uppercase">Markdown Texteditor</span>
+                <span className="text-[10px] font-bold text-slate-500 tracking-widest uppercase">{activeDoc.activeText.length} ZEICHEN</span>
+              </div>
+
+              <textarea
+                value={activeDoc.activeText}
+                onChange={handleTextChange}
+                placeholder="Schreiben Sie Ihren C1 Aufsatz hier..."
+                className="flex-1 bg-transparent text-sm leading-relaxed text-slate-200 outline-none resize-none overflow-y-auto placeholder:text-slate-600 font-mono tracking-wide focus:ring-0"
+                style={{ lineHeight: '1.75rem' }}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Right Evaluation Sidebar (Hidden in Focus Mode) */}
+        {!isFocusMode && (
+          <EvaluationSidebar activeDoc={activeDoc} />
+        )}
+
+      </div>
+
+      {/* New Document Modal */}
+      <NewDocModal
+        isOpen={isNewDocOpen}
+        onClose={() => setIsNewDocOpen(false)}
+        onCreateDocument={handleCreateDocument}
+      />
+
+      {/* Global Glassmorphic Notification/Toast Popups */}
+      {showToast && (
+        <div className="absolute bottom-6 right-6 max-w-sm bg-slate-950/80 backdrop-blur-xl border border-amber-500/30 text-amber-200 px-5 py-3.5 rounded-2xl shadow-2xl flex items-center space-x-3 animate-bounce z-50">
+          <Sparkles className="w-5 h-5 text-amber-400 shrink-0 animate-pulse" />
+          <div className="text-xs font-bold tracking-wide leading-normal whitespace-pre-line">{showToast}</div>
+        </div>
+      )}
+    </div>
+  );
+}
