@@ -15,6 +15,8 @@ import {
 import Sidebar from './components/Sidebar';
 import EvaluationSidebar from './components/EvaluationSidebar';
 import NewDocModal from './components/NewDocModal';
+import EditorOverlay from './components/EditorOverlay';
+import McpSettingsModal from './components/McpSettingsModal';
 
 // Helper to access Tauri safely with web-fallback
 const isTauri = !!window.__TAURI_INTERNALS__;
@@ -77,10 +79,41 @@ export default function App() {
             cefr_data: {
               cefr_level: "B2",
               score: 72,
+              aufgabe: 65,
               cohesion: 68,
               vocabulary: 75,
               grammar: 70,
-              spelling: 76
+              spelling: 76,
+              errors: [
+                {
+                  id: "err_1_1",
+                  category: "Wortstellung",
+                  original: "ich schreibe wegen Artikel",
+                  replacement: "ich schreibe Ihnen bezüglich Ihres Artikels",
+                  explanation: "Für das C1-Niveau ist eine präzisere Präpositionalphrase mit Genitiv ('bezüglich Ihres Artikels') weitaus angemessener als das umgangssprachliche 'wegen'."
+                },
+                {
+                  id: "err_1_2",
+                  category: "Kasus & Deklination",
+                  original: "Lehrer müssen fit sein in Computer",
+                  replacement: "Lehrkräfte müssen im Umgang mit Computern geschult sein",
+                  explanation: "Der Ausdruck 'fit sein in Computer' ist umgangssprachlich. Verwenden Sie 'im Umgang mit Computern geschult sein' für einen akademischen und professionellen Stil."
+                },
+                {
+                  id: "err_1_3",
+                  category: "Semantik & Register",
+                  original: "machen Kinder müde",
+                  replacement: "können zur kognitiven Überlastung von Schülern beitragen",
+                  explanation: "Umgangssprachliche Ausdrücke wie 'müde machen' sollten im C1-Register durch präzisere Begriffe wie 'kognitive Überlastung' ersetzt werden."
+                },
+                {
+                  id: "err_1_4",
+                  category: "Konnektoren",
+                  original: "Digitalisierung ist gut aber hat Nachteile",
+                  replacement: "die Digitalisierung bietet ungeahnte Möglichkeiten, birgt jedoch auch Risiken",
+                  explanation: "Verwenden Sie nuancierte Konnektoren wie 'jedoch' oder 'obgleich', um komplexe Argumentationsstrukturen zu verdeutlichen."
+                }
+              ]
             },
             timestamp: "2026-08-09T14:22:00Z"
           },
@@ -90,10 +123,27 @@ export default function App() {
             cefr_data: {
               cefr_level: "C1",
               score: 89,
+              aufgabe: 91,
               cohesion: 88,
               vocabulary: 92,
               grammar: 86,
-              spelling: 90
+              spelling: 90,
+              errors: [
+                {
+                  id: "err_2_1",
+                  category: "Semantik & Register",
+                  original: "Als angehender Lehrer",
+                  replacement: "In meiner Rolle als angehender Pädagoge",
+                  explanation: "Eine gehobenere Formulierung stärkt das akademische Register Ihres Leserbriefs."
+                },
+                {
+                  id: "err_2_2",
+                  category: "Konnektoren",
+                  original: "Zudem erfordert der",
+                  replacement: "Darüber hinaus setzt der",
+                  explanation: "Der Konnektor 'Darüber hinaus' verknüpft Sätze auf C1-Ebene eleganter und flüssiger."
+                }
+              ]
             },
             timestamp: "2026-08-10T11:05:00Z"
           }
@@ -107,14 +157,24 @@ export default function App() {
         draftLogs: [
           {
             draft_index: 1,
-            text: "Die rasante Entwicklung der Künstlichen Intelligenz (KI) beeinflusst heutzutage nahezu alle Lebensbereiche. Es stellt sich die grundlegende Frage, inwieweit KI-Systeme den menschlichen Alltag erleichtern oder ob sie unkontrollierbare Risiken für unsere Gesellschaft bergen.",
+            text: "Die rasante Entwicklung der Künstlichen Intelligenz (KI) beeinflusst heutzutage nahezu alle Lebensbereiche. Es stellt sich die grundlegende Frage, inwieweit KI-Systeme den menschlichen Alltag erleichtern oder ob sie unkontrollierbare Risiken für unsere Gesellschaft bergen. Infolgedessen ist ein verantwortungsvoller Umgang vonnöten.",
             cefr_data: {
               cefr_level: "C1",
               score: 85,
+              aufgabe: 83,
               cohesion: 84,
               vocabulary: 86,
               grammar: 85,
-              spelling: 85
+              spelling: 85,
+              errors: [
+                {
+                  id: "err_ki_1",
+                  category: "Kasus & Deklination",
+                  original: "vonnöten",
+                  replacement: "erforderlich",
+                  explanation: "Das Wort 'vonöten' ist zwar grammatikalisch korrekt, wirkt aber im modernen akademischen Kontext oft leicht veraltet. Verwenden Sie stattdessen 'erforderlich'."
+                }
+              ]
             },
             timestamp: "2026-08-10T09:15:00Z"
           }
@@ -128,9 +188,10 @@ export default function App() {
   const [isExporting, setIsExporting] = useState(false);
   const [showToast, setShowToast] = useState(null);
 
-  // Custom states for Focus Mode & Modal
+  // Custom states for Focus Mode, Mcp Settings, & Modal
   const [isFocusMode, setIsFocusMode] = useState(false);
   const [isNewDocOpen, setIsNewDocOpen] = useState(false);
+  const [isMcpSettingsOpen, setIsMcpSettingsOpen] = useState(false);
 
   const activeDoc = documents.find(doc => doc.id === activeDocId) || documents[0];
 
@@ -193,6 +254,8 @@ export default function App() {
       if (e.key === 'Escape') {
         if (isNewDocOpen) {
           setIsNewDocOpen(false);
+        } else if (isMcpSettingsOpen) {
+          setIsMcpSettingsOpen(false);
         } else if (isFocusMode) {
           setIsFocusMode(false);
           triggerToast("Standard-Modus wiederhergestellt");
@@ -202,7 +265,127 @@ export default function App() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activeDoc, documents, isFocusMode, isNewDocOpen]);
+  }, [activeDoc, documents, isFocusMode, isNewDocOpen, isMcpSettingsOpen]);
+
+  // Listen to Tauri MCP Server Events
+  useEffect(() => {
+    let unlistenHighlight = null;
+    let unlistenTasklist = null;
+    let unlistenCefr = null;
+
+    const setupMcpListeners = async () => {
+      if (isTauri) {
+        try {
+          const { listen } = await import('@tauri-apps/api/event');
+
+          unlistenHighlight = await listen('mcp-highlight-errors', (event) => {
+            const mcpErrors = event.payload; // array of errors
+            console.log("Received MCP error highlights:", mcpErrors);
+            setDocuments(prevDocs =>
+              prevDocs.map(doc => {
+                if (doc.id === activeDocId) {
+                  const updatedLogs = doc.draftLogs.map((log, index) => {
+                    if (index === doc.draftLogs.length - 1) {
+                      return {
+                        ...log,
+                        cefr_data: {
+                          ...log.cefr_data,
+                          errors: mcpErrors
+                        }
+                      };
+                    }
+                    return log;
+                  });
+                  return { ...doc, draftLogs: updatedLogs };
+                }
+                return doc;
+              })
+            );
+            triggerToast(`MCP: ${mcpErrors.length} Fehler-Highlights geladen!`);
+          });
+
+          unlistenTasklist = await listen('mcp-update-tasklist', (event) => {
+            const mcpTasks = event.payload; // array of strings
+            console.log("Received MCP tasklist:", mcpTasks);
+
+            setDocuments(prevDocs =>
+              prevDocs.map(doc => {
+                if (doc.id === activeDocId) {
+                  const updatedLogs = doc.draftLogs.map((log, index) => {
+                    if (index === doc.draftLogs.length - 1) {
+                      // Map string array to basic checklist error objects
+                      const mappedErrors = mcpTasks.map((taskText, i) => ({
+                        id: `mcp_task_${Date.now()}_${i}`,
+                        category: "Semantik & Register",
+                        original: `Musteraufgabe ${i+1}`,
+                        replacement: taskText,
+                        explanation: "Korrekturaufgabe geladen vom KI-Assistenten."
+                      }));
+
+                      return {
+                        ...log,
+                        cefr_data: {
+                          ...log.cefr_data,
+                          errors: mappedErrors
+                        }
+                      };
+                    }
+                    return log;
+                  });
+                  return { ...doc, draftLogs: updatedLogs };
+                }
+                return doc;
+              })
+            );
+            triggerToast(`MCP: ${mcpTasks.length} Korrekturaufgaben geladen!`);
+          });
+
+          unlistenCefr = await listen('mcp-update-cefr', (event) => {
+            const cefrPayload = event.payload; // { cefr_level, score, ... }
+            console.log("Received MCP CEFR evaluation:", cefrPayload);
+            setDocuments(prevDocs =>
+              prevDocs.map(doc => {
+                if (doc.id === activeDocId) {
+                  const updatedLogs = doc.draftLogs.map((log, index) => {
+                    if (index === doc.draftLogs.length - 1) {
+                      return {
+                        ...log,
+                        cefr_data: {
+                          ...log.cefr_data,
+                          cefr_level: cefrPayload.cefr_level,
+                          score: cefrPayload.score,
+                          aufgabe: cefrPayload.aufgabe || log.cefr_data?.aufgabe,
+                          cohesion: cefrPayload.cohesion || log.cefr_data?.cohesion,
+                          vocabulary: cefrPayload.vocabulary || log.cefr_data?.vocabulary,
+                          grammar: cefrPayload.grammar || log.cefr_data?.grammar,
+                          spelling: cefrPayload.spelling || log.cefr_data?.spelling
+                        }
+                      };
+                    }
+                    return log;
+                  });
+                  return { ...doc, draftLogs: updatedLogs };
+                }
+                return doc;
+              })
+            );
+            triggerToast(`MCP: CEFR-Bewertung aktualisiert auf ${cefrPayload.cefr_level}!`);
+          });
+
+        } catch (e) {
+          console.error("Failed to setup Tauri MCP listeners:", e);
+        }
+      }
+    };
+
+    setupMcpListeners();
+
+    return () => {
+      if (unlistenHighlight) unlistenHighlight();
+      if (unlistenTasklist) unlistenTasklist();
+      if (unlistenCefr) unlistenCefr();
+    };
+  }, [activeDocId, documents]);
 
   const handleTextChange = (e) => {
     setDocuments(prevDocs =>
@@ -210,6 +393,54 @@ export default function App() {
         doc.id === activeDocId ? { ...doc, activeText: e.target.value } : doc
       )
     );
+  };
+
+  const handleFixError = (error) => {
+    if (!error || !error.original || !error.replacement) return;
+
+    setDocuments(prevDocs =>
+      prevDocs.map(doc => {
+        if (doc.id === activeDocId) {
+          // Replace error text in editor
+          const newText = doc.activeText.replace(error.original, error.replacement);
+
+          // Remove error from active draft log to live update dashboard/sidebar
+          const updatedLogs = doc.draftLogs.map((log, index) => {
+            if (index === doc.draftLogs.length - 1) {
+              const updatedErrors = (log.cefr_data?.errors || []).filter(e => e.original !== error.original);
+              const origScore = log.cefr_data?.score || 85;
+              const newScore = Math.min(100, origScore + 4);
+              const newLevel = newScore >= 90 ? "C2" : "C1";
+
+              return {
+                ...log,
+                text: newText,
+                cefr_data: {
+                  ...log.cefr_data,
+                  cefr_level: newLevel,
+                  score: newScore,
+                  aufgabe: Math.min(100, (log.cefr_data?.aufgabe || origScore) + 4),
+                  cohesion: Math.min(100, (log.cefr_data?.cohesion || origScore) + 3),
+                  vocabulary: Math.min(100, (log.cefr_data?.vocabulary || origScore) + 3),
+                  grammar: Math.min(100, (log.cefr_data?.grammar || origScore) + 4),
+                  errors: updatedErrors
+                }
+              };
+            }
+            return log;
+          });
+
+          return {
+            ...doc,
+            activeText: newText,
+            draftLogs: updatedLogs
+          };
+        }
+        return doc;
+      })
+    );
+
+    triggerToast(`Korrektur angewendet!\n"${error.original}" → "${error.replacement}"`);
   };
 
   const handleSaveDraft = async () => {
@@ -220,11 +451,24 @@ export default function App() {
     const simulatedCefr = {
       cefr_level: "C1",
       score: Math.min(96, 88 + Math.floor(Math.random() * 8)),
+      aufgabe: Math.min(95, 87 + Math.floor(Math.random() * 8)),
       cohesion: Math.min(95, 86 + Math.floor(Math.random() * 8)),
       vocabulary: Math.min(95, 88 + Math.floor(Math.random() * 8)),
       grammar: Math.min(95, 84 + Math.floor(Math.random() * 10)),
-      spelling: Math.min(95, 88 + Math.floor(Math.random() * 6))
+      spelling: Math.min(95, 88 + Math.floor(Math.random() * 6)),
+      errors: []
     };
+
+    // Dynamically insert an error suggestion in the new draft if score is not perfect
+    if (simulatedCefr.score < 94) {
+      simulatedCefr.errors.push({
+        id: `err_sim_${Date.now()}_1`,
+        category: "Semantik & Register",
+        original: "Zusammenfassend lässt sich sagen",
+        replacement: "Resümierend lässt sich festhalten",
+        explanation: "Die Formulierung 'Resümierend lässt sich festhalten' spiegelt ein noch präziseres und eleganteres C1-Vokabular wider als der Standardausdruck."
+      });
+    }
 
     const newLog = {
       draft_index: newIndex,
@@ -296,10 +540,20 @@ export default function App() {
           cefr_data: {
             cefr_level: "C1",
             score: 85,
+            aufgabe: 82,
             cohesion: 80,
             vocabulary: 85,
             grammar: 85,
-            spelling: 90
+            spelling: 90,
+            errors: [
+              {
+                id: `err_init_${Date.now()}_1`,
+                category: "Konnektoren",
+                original: "Einerseits wird argumentiert",
+                replacement: "Eingangs lässt sich argumentieren",
+                explanation: "Im C1-Prüfungskontext zeugen variierende, anspruchsvolle Konnektoren wie 'Eingangs' von höherer sprachlicher Finesse."
+              }
+            ]
           },
           timestamp: new Date().toISOString()
         }
@@ -402,6 +656,15 @@ export default function App() {
                   <EyeOff className="w-4 h-4" />
                 </button>
 
+                {/* Local MCP Server Settings Trigger Button */}
+                <button
+                  onClick={() => setIsMcpSettingsOpen(true)}
+                  className="p-2 bg-white/2 hover:bg-white/5 rounded-full text-amber-400 hover:text-amber-300 hover:bg-amber-500/10 transition-all border border-white/5 flex items-center justify-center"
+                  title="Lokalen MCP-Server konfigurieren"
+                >
+                  <Cpu className="w-4 h-4 animate-pulse" />
+                </button>
+
                 {/* Main Save Draft Action CTA */}
                 <button
                   onClick={handleSaveDraft}
@@ -445,26 +708,18 @@ export default function App() {
 
           {/* Floating Monospace Editor Container with Generous Padding */}
           <div className="flex-1 p-8 flex flex-col relative z-10 overflow-hidden">
-            <div className="flex-1 rounded-3xl p-6 flex flex-col relative overflow-hidden bg-white/2 border border-white/5">
-              <div className="h-6 flex items-center justify-between border-b border-white/5 pb-3 mb-4 shrink-0">
-                <span className="text-[10px] font-bold text-slate-500 tracking-widest uppercase">Markdown Texteditor</span>
-                <span className="text-[10px] font-bold text-slate-500 tracking-widest uppercase">{activeDoc.activeText.length} ZEICHEN</span>
-              </div>
-
-              <textarea
-                value={activeDoc.activeText}
-                onChange={handleTextChange}
-                placeholder="Schreiben Sie Ihren C1 Aufsatz hier..."
-                className="flex-1 bg-transparent text-sm leading-relaxed text-slate-200 outline-none resize-none overflow-y-auto placeholder:text-slate-600 font-mono tracking-wide focus:ring-0"
-                style={{ lineHeight: '1.75rem' }}
-              />
-            </div>
+            <EditorOverlay
+              text={activeDoc.activeText}
+              onChange={handleTextChange}
+              errors={activeDoc.draftLogs && activeDoc.draftLogs.length > 0 ? activeDoc.draftLogs[activeDoc.draftLogs.length - 1]?.cefr_data?.errors : []}
+              onFixError={handleFixError}
+            />
           </div>
         </div>
 
         {/* Right Evaluation Sidebar (Hidden in Focus Mode) */}
         {!isFocusMode && (
-          <EvaluationSidebar activeDoc={activeDoc} />
+          <EvaluationSidebar activeDoc={activeDoc} onFixError={handleFixError} />
         )}
 
       </div>
@@ -474,6 +729,12 @@ export default function App() {
         isOpen={isNewDocOpen}
         onClose={() => setIsNewDocOpen(false)}
         onCreateDocument={handleCreateDocument}
+      />
+
+      {/* MCP Connection Settings Modal */}
+      <McpSettingsModal
+        isOpen={isMcpSettingsOpen}
+        onClose={() => setIsMcpSettingsOpen(false)}
       />
 
       {/* Global Glassmorphic Notification/Toast Popups */}
