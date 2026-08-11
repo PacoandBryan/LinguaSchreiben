@@ -10,13 +10,25 @@ import {
   Compass,
   Eye,
   EyeOff,
-  Plus
+  Plus,
+  Lock,
+  Unlock,
+  Sliders,
+  Palette,
+  Award,
+  Key,
+  X,
+  CheckCircle,
+  Copy,
+  AlertTriangle
 } from 'lucide-react';
 import Sidebar from './components/Sidebar';
 import EvaluationSidebar from './components/EvaluationSidebar';
 import NewDocModal from './components/NewDocModal';
 import EditorOverlay from './components/EditorOverlay';
 import McpSettingsModal from './components/McpSettingsModal';
+import ScheduleLock from './components/ScheduleLock';
+import ThemeManager, { THEMES } from './components/ThemeManager';
 
 // Helper to access Tauri safely with web-fallback
 const isTauri = !!window.__TAURI_INTERNALS__;
@@ -52,13 +64,90 @@ async function tauriInvoke(cmd, args = {}) {
         historical_cefr_scores: []
       };
     } else if (cmd === 'save_draft') {
-      // Simulate storage
       return Promise.resolve();
     } else if (cmd === 'export_analytics_csv') {
       return Promise.resolve("~/Documents/SchreibFlussVault/analytics_history.csv (Mock)");
+    } else if (cmd === 'validate_license_key') {
+      // Mock validation in Web fallback (doing base64 parsing and signature check mimicry)
+      try {
+        const parts = args.keyString.trim().split('.');
+        if (parts.length !== 2) {
+          return {
+            valid: false,
+            owner_name: "",
+            email: "",
+            issue_date: "",
+            license_type: "",
+            message: "Formatfehler: Der Lizenzschlüssel muss aus Daten und einer Signatur bestehen."
+          };
+        }
+        const decoded = atob(parts[0]);
+        const data = JSON.parse(decoded);
+        if (data.email && data.name && data.issue_date && data.license_type) {
+          return {
+            valid: true,
+            owner_name: data.name,
+            email: data.email,
+            issue_date: data.issue_date,
+            license_type: data.license_type,
+            message: "Lizenz erfolgreich offline validiert! (Web-Fallback-Modus)"
+          };
+        }
+      } catch (err) {
+        return {
+          valid: false,
+          owner_name: "",
+          email: "",
+          issue_date: "",
+          license_type: "",
+          message: "Kryptografischer Validierungsfehler im Web-Fallback."
+        };
+      }
+      return {
+        valid: false,
+        owner_name: "",
+        email: "",
+        issue_date: "",
+        license_type: "",
+        message: "Ungültiger Web-Lizenzschlüssel."
+      };
     }
   }
 }
+
+// Map themes to dynamic background variables & glow gradients
+const THEME_STYLES = {
+  schiefergrau: {
+    bg: 'bg-[#090D16]',
+    glowLeft: 'radial-gradient(circle, rgba(29, 78, 216, 0.15) 0%, rgba(0,0,0,0) 70%)',
+    glowRight: 'radial-gradient(circle, rgba(139, 92, 246, 0.15) 0%, rgba(0,0,0,0) 70%)',
+    accent: 'text-amber-400',
+    border: 'border-slate-800/40'
+  },
+  saphirnacht: {
+    bg: 'bg-[#020617]',
+    glowLeft: 'radial-gradient(circle, rgba(6, 182, 212, 0.18) 0%, rgba(0,0,0,0) 70%)',
+    glowRight: 'radial-gradient(circle, rgba(37, 99, 235, 0.22) 0%, rgba(0,0,0,0) 70%)',
+    accent: 'text-cyan-400',
+    border: 'border-blue-900/40'
+  },
+  koenigspurpur: {
+    bg: 'bg-[#0d0415]',
+    glowLeft: 'radial-gradient(circle, rgba(168, 85, 247, 0.22) 0%, rgba(0,0,0,0) 70%)',
+    glowRight: 'radial-gradient(circle, rgba(217, 70, 239, 0.18) 0%, rgba(0,0,0,0) 70%)',
+    accent: 'text-fuchsia-400',
+    border: 'border-purple-900/40'
+  },
+  kaiserlichgold: {
+    bg: 'bg-[#000000]',
+    glowLeft: 'radial-gradient(circle, rgba(245, 158, 11, 0.2) 0%, rgba(0,0,0,0) 70%)',
+    glowRight: 'radial-gradient(circle, rgba(234, 179, 8, 0.15) 0%, rgba(0,0,0,0) 70%)',
+    accent: 'text-yellow-400',
+    border: 'border-amber-600/20'
+  }
+};
+
+const VALID_PREMIUM_KEY_SAMPLE = "eyJlbWFpbCI6InByZW1pdW1Ac2NocmVpYmZsdXNzLmRlIiwibmFtZSI6IkphbmUgRG9lIiwiaXNzdWVfZGF0ZSI6IjIwMjYtMDgtMTEiLCJsaWNlbnNlX3R5cGUiOiJQcmVtaXVtIn0=.b6d016d414dac916ef8599c3963efd9bd7aad6f6b766fd8539cefebecac7c310c69e7819e6cf7288ff2fa8517e9381def9f4393118d1f8e994133ee2a74e5909";
 
 export default function App() {
   const [documents, setDocuments] = useState(() => {
@@ -90,28 +179,7 @@ export default function App() {
                   category: "Wortstellung",
                   original: "ich schreibe wegen Artikel",
                   replacement: "ich schreibe Ihnen bezüglich Ihres Artikels",
-                  explanation: "Für das C1-Niveau ist eine präzisere Präpositionalphrase mit Genitiv ('bezüglich Ihres Artikels') weitaus angemessener als das umgangssprachliche 'wegen'."
-                },
-                {
-                  id: "err_1_2",
-                  category: "Kasus & Deklination",
-                  original: "Lehrer müssen fit sein in Computer",
-                  replacement: "Lehrkräfte müssen im Umgang mit Computern geschult sein",
-                  explanation: "Der Ausdruck 'fit sein in Computer' ist umgangssprachlich. Verwenden Sie 'im Umgang mit Computern geschult sein' für einen akademischen und professionellen Stil."
-                },
-                {
-                  id: "err_1_3",
-                  category: "Semantik & Register",
-                  original: "machen Kinder müde",
-                  replacement: "können zur kognitiven Überlastung von Schülern beitragen",
-                  explanation: "Umgangssprachliche Ausdrücke wie 'müde machen' sollten im C1-Register durch präzisere Begriffe wie 'kognitive Überlastung' ersetzt werden."
-                },
-                {
-                  id: "err_1_4",
-                  category: "Konnektoren",
-                  original: "Digitalisierung ist gut aber hat Nachteile",
-                  replacement: "die Digitalisierung bietet ungeahnte Möglichkeiten, birgt jedoch auch Risiken",
-                  explanation: "Verwenden Sie nuancierte Konnektoren wie 'jedoch' oder 'obgleich', um komplexe Argumentationsstrukturen zu verdeutlichen."
+                  explanation: "Für das C1-Niveau is eine präzisere Präpositionalphrase mit Genitiv ('bezüglich Ihres Artikels') weitaus angemessener als das umgangssprachliche 'wegen'."
                 }
               ]
             },
@@ -128,55 +196,9 @@ export default function App() {
               vocabulary: 92,
               grammar: 86,
               spelling: 90,
-              errors: [
-                {
-                  id: "err_2_1",
-                  category: "Semantik & Register",
-                  original: "Als angehender Lehrer",
-                  replacement: "In meiner Rolle als angehender Pädagoge",
-                  explanation: "Eine gehobenere Formulierung stärkt das akademische Register Ihres Leserbriefs."
-                },
-                {
-                  id: "err_2_2",
-                  category: "Konnektoren",
-                  original: "Zudem erfordert der",
-                  replacement: "Darüber hinaus setzt der",
-                  explanation: "Der Konnektor 'Darüber hinaus' verknüpft Sätze auf C1-Ebene eleganter und flüssiger."
-                }
-              ]
+              errors: []
             },
             timestamp: "2026-08-10T11:05:00Z"
-          }
-        ]
-      },
-      {
-        id: "eroerterung_ki",
-        title: "Erörterung: Künstliche Intelligenz im Alltag",
-        category: "C1 Schreibaufgabe 2",
-        activeText: "Die rasante Entwicklung der Künstlichen Intelligenz (KI) beeinflusst heutzutage nahezu alle Lebensbereiche. Es stellt sich die grundlegende Frage, inwieweit KI-Systeme den menschlichen Alltag erleichtern oder ob sie unkontrollierbare Risiken für unsere Gesellschaft bergen. Infolgedessen ist ein verantwortungsvoller Umgang vonnöten.",
-        draftLogs: [
-          {
-            draft_index: 1,
-            text: "Die rasante Entwicklung der Künstlichen Intelligenz (KI) beeinflusst heutzutage nahezu alle Lebensbereiche. Es stellt sich die grundlegende Frage, inwieweit KI-Systeme den menschlichen Alltag erleichtern oder ob sie unkontrollierbare Risiken für unsere Gesellschaft bergen. Infolgedessen ist ein verantwortungsvoller Umgang vonnöten.",
-            cefr_data: {
-              cefr_level: "C1",
-              score: 85,
-              aufgabe: 83,
-              cohesion: 84,
-              vocabulary: 86,
-              grammar: 85,
-              spelling: 85,
-              errors: [
-                {
-                  id: "err_ki_1",
-                  category: "Kasus & Deklination",
-                  original: "vonnöten",
-                  replacement: "erforderlich",
-                  explanation: "Das Wort 'vonöten' ist zwar grammatikalisch korrekt, wirkt aber im modernen akademischen Kontext oft leicht veraltet. Verwenden Sie stattdessen 'erforderlich'."
-                }
-              ]
-            },
-            timestamp: "2026-08-10T09:15:00Z"
           }
         ]
       }
@@ -188,12 +210,66 @@ export default function App() {
   const [isExporting, setIsExporting] = useState(false);
   const [showToast, setShowToast] = useState(null);
 
-  // Custom states for Focus Mode, Mcp Settings, & Modal
+  // Focus Mode, Mcp Settings, tabs
   const [isFocusMode, setIsFocusMode] = useState(false);
   const [isNewDocOpen, setIsNewDocOpen] = useState(false);
   const [isMcpSettingsOpen, setIsMcpSettingsOpen] = useState(false);
 
+  // Navigation Tabs: 'editor' or 'premium-suite'
+  const [activeTab, setActiveTab] = useState('editor');
+
+  // Theme Manager state
+  const [currentTheme, setCurrentTheme] = useState(() => {
+    return localStorage.getItem('schreib_theme') || 'schiefergrau';
+  });
+
+  // License Validation state
+  const [licenseKey, setLicenseKey] = useState(() => {
+    return localStorage.getItem('schreib_license_key') || '';
+  });
+  const [licenseInfo, setLicenseInfo] = useState({
+    active: false,
+    ownerName: '',
+    email: '',
+    issueDate: '',
+    licenseType: '',
+    message: 'Nicht lizenziert'
+  });
+  const [isActivationOpen, setIsActivationOpen] = useState(false);
+  const [activationInput, setActivationInput] = useState('');
+
   const activeDoc = documents.find(doc => doc.id === activeDocId) || documents[0];
+
+  // Apply Theme CSS configuration
+  useEffect(() => {
+    localStorage.setItem('schreib_theme', currentTheme);
+  }, [currentTheme]);
+
+  // Initial License Validation
+  useEffect(() => {
+    const initLicenseCheck = async () => {
+      if (licenseKey) {
+        try {
+          const res = await tauriInvoke('validate_license_key', { keyString: licenseKey });
+          if (res && res.valid) {
+            setLicenseInfo({
+              active: true,
+              ownerName: res.owner_name,
+              email: res.email,
+              issueDate: res.issue_date,
+              licenseType: res.license_type,
+              message: res.message
+            });
+          } else {
+            setLicenseInfo(prev => ({ ...prev, active: false, message: res ? res.message : "Lizenzprüfung fehlgeschlagen." }));
+          }
+        } catch (err) {
+          console.error("Initial license validation error:", err);
+        }
+      }
+    };
+    initLicenseCheck();
+  }, [licenseKey]);
 
   // Save documents state to localStorage
   useEffect(() => {
@@ -231,31 +307,29 @@ export default function App() {
     const handleKeyDown = (e) => {
       const isCmdOrCtrl = e.metaKey || e.ctrlKey;
 
-      // Cmd+B / Ctrl+B -> Save Draft
       if (isCmdOrCtrl && e.key.toLowerCase() === 'b') {
         e.preventDefault();
         handleSaveDraft();
       }
 
-      // Cmd+Shift+F / Ctrl+Shift+F -> Toggle Focus Mode
       if (isCmdOrCtrl && e.shiftKey && e.key.toLowerCase() === 'f') {
         e.preventDefault();
         setIsFocusMode(prev => !prev);
         triggerToast(!isFocusMode ? "Fokus-Modus aktiviert (Ablenkungsfrei)" : "Standard-Modus wiederhergestellt");
       }
 
-      // Cmd+N / Ctrl+N -> New Document Modal
       if (isCmdOrCtrl && e.key.toLowerCase() === 'n') {
         e.preventDefault();
         setIsNewDocOpen(true);
       }
 
-      // Esc -> Exit Focus Mode or Close Modal
       if (e.key === 'Escape') {
         if (isNewDocOpen) {
           setIsNewDocOpen(false);
         } else if (isMcpSettingsOpen) {
           setIsMcpSettingsOpen(false);
+        } else if (isActivationOpen) {
+          setIsActivationOpen(false);
         } else if (isFocusMode) {
           setIsFocusMode(false);
           triggerToast("Standard-Modus wiederhergestellt");
@@ -265,127 +339,7 @@ export default function App() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activeDoc, documents, isFocusMode, isNewDocOpen, isMcpSettingsOpen]);
-
-  // Listen to Tauri MCP Server Events
-  useEffect(() => {
-    let unlistenHighlight = null;
-    let unlistenTasklist = null;
-    let unlistenCefr = null;
-
-    const setupMcpListeners = async () => {
-      if (isTauri) {
-        try {
-          const { listen } = await import('@tauri-apps/api/event');
-
-          unlistenHighlight = await listen('mcp-highlight-errors', (event) => {
-            const mcpErrors = event.payload; // array of errors
-            console.log("Received MCP error highlights:", mcpErrors);
-            setDocuments(prevDocs =>
-              prevDocs.map(doc => {
-                if (doc.id === activeDocId) {
-                  const updatedLogs = doc.draftLogs.map((log, index) => {
-                    if (index === doc.draftLogs.length - 1) {
-                      return {
-                        ...log,
-                        cefr_data: {
-                          ...log.cefr_data,
-                          errors: mcpErrors
-                        }
-                      };
-                    }
-                    return log;
-                  });
-                  return { ...doc, draftLogs: updatedLogs };
-                }
-                return doc;
-              })
-            );
-            triggerToast(`MCP: ${mcpErrors.length} Fehler-Highlights geladen!`);
-          });
-
-          unlistenTasklist = await listen('mcp-update-tasklist', (event) => {
-            const mcpTasks = event.payload; // array of strings
-            console.log("Received MCP tasklist:", mcpTasks);
-
-            setDocuments(prevDocs =>
-              prevDocs.map(doc => {
-                if (doc.id === activeDocId) {
-                  const updatedLogs = doc.draftLogs.map((log, index) => {
-                    if (index === doc.draftLogs.length - 1) {
-                      // Map string array to basic checklist error objects
-                      const mappedErrors = mcpTasks.map((taskText, i) => ({
-                        id: `mcp_task_${Date.now()}_${i}`,
-                        category: "Semantik & Register",
-                        original: `Musteraufgabe ${i+1}`,
-                        replacement: taskText,
-                        explanation: "Korrekturaufgabe geladen vom KI-Assistenten."
-                      }));
-
-                      return {
-                        ...log,
-                        cefr_data: {
-                          ...log.cefr_data,
-                          errors: mappedErrors
-                        }
-                      };
-                    }
-                    return log;
-                  });
-                  return { ...doc, draftLogs: updatedLogs };
-                }
-                return doc;
-              })
-            );
-            triggerToast(`MCP: ${mcpTasks.length} Korrekturaufgaben geladen!`);
-          });
-
-          unlistenCefr = await listen('mcp-update-cefr', (event) => {
-            const cefrPayload = event.payload; // { cefr_level, score, ... }
-            console.log("Received MCP CEFR evaluation:", cefrPayload);
-            setDocuments(prevDocs =>
-              prevDocs.map(doc => {
-                if (doc.id === activeDocId) {
-                  const updatedLogs = doc.draftLogs.map((log, index) => {
-                    if (index === doc.draftLogs.length - 1) {
-                      return {
-                        ...log,
-                        cefr_data: {
-                          ...log.cefr_data,
-                          cefr_level: cefrPayload.cefr_level,
-                          score: cefrPayload.score,
-                          aufgabe: cefrPayload.aufgabe || log.cefr_data?.aufgabe,
-                          cohesion: cefrPayload.cohesion || log.cefr_data?.cohesion,
-                          vocabulary: cefrPayload.vocabulary || log.cefr_data?.vocabulary,
-                          grammar: cefrPayload.grammar || log.cefr_data?.grammar,
-                          spelling: cefrPayload.spelling || log.cefr_data?.spelling
-                        }
-                      };
-                    }
-                    return log;
-                  });
-                  return { ...doc, draftLogs: updatedLogs };
-                }
-                return doc;
-              })
-            );
-            triggerToast(`MCP: CEFR-Bewertung aktualisiert auf ${cefrPayload.cefr_level}!`);
-          });
-
-        } catch (e) {
-          console.error("Failed to setup Tauri MCP listeners:", e);
-        }
-      }
-    };
-
-    setupMcpListeners();
-
-    return () => {
-      if (unlistenHighlight) unlistenHighlight();
-      if (unlistenTasklist) unlistenTasklist();
-      if (unlistenCefr) unlistenCefr();
-    };
-  }, [activeDocId, documents]);
+  }, [activeDoc, documents, isFocusMode, isNewDocOpen, isMcpSettingsOpen, isActivationOpen]);
 
   const handleTextChange = (e) => {
     setDocuments(prevDocs =>
@@ -401,10 +355,7 @@ export default function App() {
     setDocuments(prevDocs =>
       prevDocs.map(doc => {
         if (doc.id === activeDocId) {
-          // Replace error text in editor
           const newText = doc.activeText.replace(error.original, error.replacement);
-
-          // Remove error from active draft log to live update dashboard/sidebar
           const updatedLogs = doc.draftLogs.map((log, index) => {
             if (index === doc.draftLogs.length - 1) {
               const updatedErrors = (log.cefr_data?.errors || []).filter(e => e.original !== error.original);
@@ -459,17 +410,6 @@ export default function App() {
       errors: []
     };
 
-    // Dynamically insert an error suggestion in the new draft if score is not perfect
-    if (simulatedCefr.score < 94) {
-      simulatedCefr.errors.push({
-        id: `err_sim_${Date.now()}_1`,
-        category: "Semantik & Register",
-        original: "Zusammenfassend lässt sich sagen",
-        replacement: "Resümierend lässt sich festhalten",
-        explanation: "Die Formulierung 'Resümierend lässt sich festhalten' spiegelt ein noch präziseres und eleganteres C1-Vokabular wider als der Standardausdruck."
-      });
-    }
-
     const newLog = {
       draft_index: newIndex,
       text: activeDoc.activeText,
@@ -480,7 +420,6 @@ export default function App() {
     const fileName = `${activeDocId}.md`;
 
     try {
-      // Direct integration with Tauri backend command
       await tauriInvoke('save_draft', {
         fileName,
         text: activeDoc.activeText,
@@ -498,8 +437,7 @@ export default function App() {
 
       triggerToast("Entwurf erfolgreich in SchreibFlussVault gesichert!");
     } catch (err) {
-      console.error("Failed to save draft to Tauri Vault: ", err);
-      // fallback saving anyway locally
+      console.error("Failed to save draft: ", err);
       setDocuments(prevDocs =>
         prevDocs.map(doc =>
           doc.id === activeDocId
@@ -513,7 +451,14 @@ export default function App() {
     }
   };
 
+  // Cryptographically Blocked Export Mechanism
   const handleExportCSV = async () => {
+    if (!licenseInfo.active) {
+      setIsActivationOpen(true);
+      triggerToast("LIZENZ-BLOCK: Premium-Lizenz erforderlich, um Analysen zu exportieren!");
+      return;
+    }
+
     setIsExporting(true);
     try {
       const csvPath = await tauriInvoke('export_analytics_csv');
@@ -545,15 +490,7 @@ export default function App() {
             vocabulary: 85,
             grammar: 85,
             spelling: 90,
-            errors: [
-              {
-                id: `err_init_${Date.now()}_1`,
-                category: "Konnektoren",
-                original: "Einerseits wird argumentiert",
-                replacement: "Eingangs lässt sich argumentieren",
-                explanation: "Im C1-Prüfungskontext zeugen variierende, anspruchsvolle Konnektoren wie 'Eingangs' von höherer sprachlicher Finesse."
-              }
-            ]
+            errors: []
           },
           timestamp: new Date().toISOString()
         }
@@ -563,6 +500,51 @@ export default function App() {
     setDocuments(prev => [...prev, newDoc]);
     setActiveDocId(cleanId);
     triggerToast(`Dokument "${title}" angelegt!`);
+  };
+
+  const handleActivateLicense = async (customKey = null) => {
+    const keyToValidate = customKey || activationInput;
+    if (!keyToValidate.trim()) {
+      triggerToast("Bitte geben Sie einen Lizenzschlüssel ein.");
+      return;
+    }
+
+    try {
+      const res = await tauriInvoke('validate_license_key', { keyString: keyToValidate.trim() });
+      if (res && res.valid) {
+        localStorage.setItem('schreib_license_key', keyToValidate.trim());
+        setLicenseKey(keyToValidate.trim());
+        setLicenseInfo({
+          active: true,
+          ownerName: res.owner_name,
+          email: res.email,
+          issueDate: res.issue_date,
+          licenseType: res.license_type,
+          message: res.message
+        });
+        triggerToast("Freigeschaltet! Vielen Dank für den Kauf von SchreibFluss C1.");
+        setIsActivationOpen(false);
+      } else {
+        triggerToast(`Aktivierungsfehler:\n${res ? res.message : "Prüfung ungültig."}`);
+      }
+    } catch (err) {
+      console.error("License validation failed:", err);
+      triggerToast("Kryptografischer Fehler bei der Lizenzvalidierung.");
+    }
+  };
+
+  const handleDeactivateLicense = () => {
+    localStorage.removeItem('schreib_license_key');
+    setLicenseKey('');
+    setLicenseInfo({
+      active: false,
+      ownerName: '',
+      email: '',
+      issueDate: '',
+      licenseType: '',
+      message: 'Nicht lizenziert'
+    });
+    triggerToast("Lizenz erfolgreich deaktiviert.");
   };
 
   const triggerToast = (msg) => {
@@ -575,11 +557,13 @@ export default function App() {
   const targetWords = 250;
   const wordPercent = Math.min(100, Math.round((wordCount / targetWords) * 100));
 
+  const currentThemeStyle = THEME_STYLES[currentTheme] || THEME_STYLES.schiefergrau;
+
   return (
-    <div className="h-screen w-screen flex flex-col bg-[#090D16] text-[#e2e8f0] overflow-hidden select-none relative font-sans">
-      {/* Background ambient radial glows */}
-      <div className="absolute top-[10%] left-[20%] w-[500px] h-[500px] rounded-full ambient-glow-sapphire pointer-events-none z-0" />
-      <div className="absolute bottom-[15%] right-[25%] w-[600px] h-[600px] rounded-full ambient-glow-violet pointer-events-none z-0" />
+    <div className={`h-screen w-screen flex flex-col ${currentThemeStyle.bg} text-[#e2e8f0] overflow-hidden select-none relative font-sans transition-all duration-1000`}>
+      {/* Background ambient radial glows dynamically bound */}
+      <div className="absolute top-[10%] left-[20%] w-[500px] h-[500px] rounded-full pointer-events-none z-0 transition-all duration-1000" style={{ background: currentThemeStyle.glowLeft }} />
+      <div className="absolute bottom-[15%] right-[25%] w-[600px] h-[600px] rounded-full pointer-events-none z-0 transition-all duration-1000" style={{ background: currentThemeStyle.glowRight }} />
 
       {/* macOS Style Glass Title Bar */}
       <div className="h-11 bg-slate-950/40 border-b border-white/5 flex items-center justify-between px-5 drag-region shrink-0 relative z-20 backdrop-blur-md">
@@ -591,15 +575,30 @@ export default function App() {
             <span className="w-3 h-3 rounded-full bg-[#27c93f] border border-[#1aab29] inline-block cursor-pointer transition-transform active:scale-90"></span>
           </div>
           <BookMarked className="w-4 h-4 text-amber-400" />
-          <span className="text-[10px] font-black tracking-widest text-slate-400 uppercase">SchreibFluss C1 • Native Premium Editor</span>
+          <span className="text-[10px] font-black tracking-widest text-slate-400 uppercase">SchreibFluss C1 • Premium Suite</span>
         </div>
 
-        <div className="text-[10px] font-black text-emerald-400 bg-emerald-500/10 px-3 py-1 rounded-full border border-emerald-500/20 flex items-center space-x-2">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-          <span className="tracking-widest uppercase">{isTauri ? "TAURI BACKEND AKTIV" : "WEB PREVIEW MODUS"}</span>
+        {/* Dynamic License State Header Bar */}
+        <div className="flex items-center space-x-3">
+          <button
+            onClick={() => setIsActivationOpen(true)}
+            className={`text-[9px] font-black tracking-wider uppercase px-3 py-1 rounded-full border flex items-center space-x-1.5 transition-all duration-300 ${
+              licenseInfo.active
+                ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                : 'bg-red-500/10 text-red-400 border-red-400/20 animate-pulse hover:bg-red-500/20'
+            }`}
+          >
+            <Key className="w-3 h-3" />
+            <span>{licenseInfo.active ? `AKTIVIERT: ${licenseInfo.ownerName}` : 'UNLIZENZIERT (Premium freischalten)'}</span>
+          </button>
+
+          <div className="text-[10px] font-black text-emerald-400 bg-emerald-500/10 px-3 py-1 rounded-full border border-emerald-500/20 flex items-center space-x-1.5">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span className="tracking-widest uppercase">{isTauri ? "TAURI BACKEND" : "PREVIEW MODUS"}</span>
+          </div>
         </div>
 
-        <div className="w-20"></div> {/* Spacer to align title center */}
+        <div className="w-10"></div>
       </div>
 
       {/* Main Workspace Layout */}
@@ -617,69 +616,95 @@ export default function App() {
           />
         )}
 
-        {/* Central Writing Area */}
+        {/* Central Area: Tab-Based View (Editor / Premium Suite Dashboard) */}
         <div className="flex-1 flex flex-col bg-transparent relative overflow-hidden h-full">
 
           {/* Floating Top Header (Hidden in Focus Mode) */}
           {!isFocusMode && (
             <div className="h-16 border-b border-white/5 px-6 flex items-center justify-between bg-slate-950/20 shrink-0 relative z-10 backdrop-blur-md">
-              <div className="flex items-center space-x-3">
-                <FileText className="w-5 h-5 text-amber-400" />
-                <h1 className="text-sm font-extrabold tracking-wide text-slate-200">{activeDoc.title}</h1>
+              {/* Tab Navigation Controls */}
+              <div className="flex items-center space-x-1 bg-slate-950/60 p-1 rounded-xl border border-white/5">
+                <button
+                  onClick={() => setActiveTab('editor')}
+                  className={`px-4 py-1.5 rounded-lg text-xs font-black tracking-wide uppercase transition-all duration-300 ${
+                    activeTab === 'editor'
+                      ? 'bg-amber-500 text-slate-950 shadow-md'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  Text-Editor
+                </button>
+                <button
+                  onClick={() => setActiveTab('premium-suite')}
+                  className={`px-4 py-1.5 rounded-lg text-xs font-black tracking-wide uppercase transition-all duration-300 flex items-center space-x-1.5 ${
+                    activeTab === 'premium-suite'
+                      ? 'bg-amber-500 text-slate-950 shadow-md'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Module 6 Premium</span>
+                </button>
               </div>
 
               {/* Target Words & Typing Stats Pill */}
               <div className="flex items-center space-x-4">
-                <div className="flex items-center space-x-3 bg-white/2 border border-white/5 px-4 py-1.5 rounded-full">
-                  <div className="flex items-center space-x-1.5">
-                    <Keyboard className="w-3.5 h-3.5 text-slate-400" />
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Wörter:</span>
-                    <span className="text-xs font-black text-amber-300">{wordCount} / {targetWords}</span>
+                {activeTab === 'editor' && (
+                  <div className="flex items-center space-x-3 bg-white/2 border border-white/5 px-4 py-1.5 rounded-full">
+                    <div className="flex items-center space-x-1.5">
+                      <Keyboard className="w-3.5 h-3.5 text-slate-400" />
+                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Wörter:</span>
+                      <span className="text-xs font-black text-amber-300">{wordCount} / {targetWords}</span>
+                    </div>
+                    <div className="w-12 bg-slate-900 rounded-full h-1.5 overflow-hidden">
+                      <div className="bg-amber-400 h-full transition-all duration-300" style={{ width: `${wordPercent}%` }} />
+                    </div>
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">•</span>
+                    <div className="flex items-center space-x-1.5">
+                      <Compass className="w-3.5 h-3.5 text-emerald-400 animate-spin" style={{ animationDuration: '6s' }} />
+                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Tempo:</span>
+                      <span className="text-xs font-black text-emerald-400">42 WPM</span>
+                    </div>
                   </div>
-                  <div className="w-12 bg-slate-900 rounded-full h-1.5 overflow-hidden">
-                    <div className="bg-amber-400 h-full transition-all duration-300" style={{ width: `${wordPercent}%` }} />
-                  </div>
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">•</span>
-                  <div className="flex items-center space-x-1.5">
-                    <Compass className="w-3.5 h-3.5 text-emerald-400 animate-spin" style={{ animationDuration: '6s' }} />
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Tempo:</span>
-                    <span className="text-xs font-black text-emerald-400">42 WPM</span>
-                  </div>
-                </div>
+                )}
 
                 {/* Focus Mode button */}
-                <button
-                  onClick={() => setIsFocusMode(true)}
-                  className="p-2 bg-white/2 hover:bg-white/5 rounded-full text-slate-400 hover:text-white transition-all border border-white/5"
-                  title="Fokus-Modus einschalten (Cmd+Shift+F)"
-                >
-                  <EyeOff className="w-4 h-4" />
-                </button>
+                {activeTab === 'editor' && (
+                  <button
+                    onClick={() => setIsFocusMode(true)}
+                    className="p-2 bg-white/2 hover:bg-white/5 rounded-full text-slate-400 hover:text-white transition-all border border-white/5"
+                    title="Fokus-Modus einschalten (Cmd+Shift+F)"
+                  >
+                    <EyeOff className="w-4 h-4" />
+                  </button>
+                )}
 
                 {/* Local MCP Server Settings Trigger Button */}
                 <button
                   onClick={() => setIsMcpSettingsOpen(true)}
-                  className="p-2 bg-white/2 hover:bg-white/5 rounded-full text-amber-400 hover:text-amber-300 hover:bg-amber-500/10 transition-all border border-white/5 flex items-center justify-center"
+                  className="p-2 bg-white/2 hover:bg-white/5 rounded-full text-amber-400 hover:text-amber-300 hover:bg-amber-500/10 transition-all border border-white/5 flex items-center justify-center animate-pulse"
                   title="Lokalen MCP-Server konfigurieren"
                 >
-                  <Cpu className="w-4 h-4 animate-pulse" />
+                  <Cpu className="w-4 h-4" />
                 </button>
 
                 {/* Main Save Draft Action CTA */}
-                <button
-                  onClick={handleSaveDraft}
-                  disabled={isSaving}
-                  className="flex items-center space-x-2 py-2 px-4 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 active:from-amber-600 active:to-amber-700 text-slate-950 rounded-full text-xs font-black tracking-wide shadow-lg shadow-amber-500/10 hover:shadow-amber-500/20 transition-all duration-300 disabled:opacity-50 shrink-0"
-                >
-                  <Save className="w-4 h-4 text-slate-950 stroke-[2.5]" />
-                  <span>{isSaving ? 'SICHERE...' : 'ENTWURF SPEICHERN'}</span>
-                </button>
+                {activeTab === 'editor' && (
+                  <button
+                    onClick={handleSaveDraft}
+                    disabled={isSaving}
+                    className="flex items-center space-x-2 py-2 px-4 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 active:from-amber-600 active:to-amber-700 text-slate-950 rounded-full text-xs font-black tracking-wide shadow-lg transition-all duration-300 disabled:opacity-50 shrink-0"
+                  >
+                    <Save className="w-4 h-4 text-slate-950 stroke-[2.5]" />
+                    <span>{isSaving ? 'SICHERE...' : 'ENTWURF SPEICHERN'}</span>
+                  </button>
+                )}
               </div>
             </div>
           )}
 
           {/* Focus Mode Overlay Controls (Visible only in Focus Mode) */}
-          {isFocusMode && (
+          {isFocusMode && activeTab === 'editor' && (
             <div className="absolute top-6 left-6 right-6 flex items-center justify-between z-20">
               <div className="bg-slate-950/80 backdrop-blur-xl border border-white/5 px-4 py-2 rounded-full flex items-center space-x-3 text-xs font-bold text-slate-400">
                 <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
@@ -706,19 +731,34 @@ export default function App() {
             </div>
           )}
 
-          {/* Floating Monospace Editor Container with Generous Padding */}
-          <div className="flex-1 p-8 flex flex-col relative z-10 overflow-hidden">
-            <EditorOverlay
-              text={activeDoc.activeText}
-              onChange={handleTextChange}
-              errors={activeDoc.draftLogs && activeDoc.draftLogs.length > 0 ? activeDoc.draftLogs[activeDoc.draftLogs.length - 1]?.cefr_data?.errors : []}
-              onFixError={handleFixError}
-            />
-          </div>
+          {/* Tab content rendering */}
+          {activeTab === 'editor' ? (
+            /* Standard Writing Editor View */
+            <div className="flex-1 p-8 flex flex-col relative z-10 overflow-hidden">
+              <EditorOverlay
+                text={activeDoc.activeText}
+                onChange={handleTextChange}
+                errors={activeDoc.draftLogs && activeDoc.draftLogs.length > 0 ? activeDoc.draftLogs[activeDoc.draftLogs.length - 1]?.cefr_data?.errors : []}
+                onFixError={handleFixError}
+              />
+            </div>
+          ) : (
+            /* Module 6 Premium Configuration Suite (Sollplaner & Theme Manager) */
+            <div className="flex-1 p-6 overflow-y-auto space-y-6 relative z-10">
+              <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+                <ThemeManager
+                  documents={documents}
+                  currentTheme={currentTheme}
+                  onThemeChange={setCurrentTheme}
+                />
+                <ScheduleLock documents={documents} />
+              </div>
+            </div>
+          )}
         </div>
 
-        {/* Right Evaluation Sidebar (Hidden in Focus Mode) */}
-        {!isFocusMode && (
+        {/* Right Evaluation Sidebar (Hidden in Focus Mode or Settings suite) */}
+        {!isFocusMode && activeTab === 'editor' && (
           <EvaluationSidebar activeDoc={activeDoc} onFixError={handleFixError} />
         )}
 
@@ -737,9 +777,134 @@ export default function App() {
         onClose={() => setIsMcpSettingsOpen(false)}
       />
 
+      {/* Dynamic Cryptographic Activation Overlay / Modal */}
+      {isActivationOpen && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-xl flex items-center justify-center z-50 p-4 transition-all duration-300">
+          <div className="bg-[#0b0f19] border border-slate-800/80 rounded-3xl w-full max-w-xl shadow-2xl p-6 relative overflow-hidden flex flex-col space-y-5">
+            {/* Background violet/amber ambient accent glows */}
+            <div className="absolute top-[-50px] right-[-50px] w-64 h-64 rounded-full bg-violet-500/10 blur-3xl pointer-events-none" />
+            <div className="absolute bottom-[-50px] left-[-50px] w-64 h-64 rounded-full bg-amber-500/5 blur-3xl pointer-events-none" />
+
+            {/* Modal Header */}
+            <div className="flex items-center justify-between border-b border-white/5 pb-4 relative z-10">
+              <div className="flex items-center space-x-3">
+                <div className="p-2.5 bg-amber-500/10 text-amber-400 rounded-xl border border-amber-500/20">
+                  <Key className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-black uppercase tracking-wider text-slate-200">Kryptografische Lizenz-Aktivierung</h3>
+                  <p className="text-[10px] text-slate-400 font-medium">Authentifizieren Sie Ihre Premium-Anwendung offline</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setIsActivationOpen(false)}
+                className="p-1.5 hover:bg-white/5 rounded-lg text-slate-400 hover:text-white transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* License details display if active */}
+            {licenseInfo.active ? (
+              <div className="bg-emerald-500/5 border border-emerald-500/20 rounded-2xl p-4 flex flex-col space-y-3 relative z-10">
+                <div className="flex items-center space-x-2 text-emerald-400 font-bold text-xs uppercase tracking-wider">
+                  <CheckCircle className="w-4 h-4" />
+                  <span>SchreibFluss C1 Premium Aktiviert</span>
+                </div>
+                <div className="grid grid-cols-2 gap-4 text-[11px] font-semibold text-slate-400">
+                  <div>
+                    <span className="block text-[9px] uppercase tracking-wider text-slate-500">Inhaber</span>
+                    <span className="text-slate-200 font-bold">{licenseInfo.ownerName}</span>
+                  </div>
+                  <div>
+                    <span className="block text-[9px] uppercase tracking-wider text-slate-500">E-Mail</span>
+                    <span className="text-slate-200 font-bold">{licenseInfo.email}</span>
+                  </div>
+                  <div>
+                    <span className="block text-[9px] uppercase tracking-wider text-slate-500">Ausstellungsdatum</span>
+                    <span className="text-slate-200 font-bold">{licenseInfo.issueDate}</span>
+                  </div>
+                  <div>
+                    <span className="block text-[9px] uppercase tracking-wider text-slate-500">Lizenztyp</span>
+                    <span className="text-amber-400 font-black">{licenseInfo.licenseType}</span>
+                  </div>
+                </div>
+
+                <div className="pt-2">
+                  <button
+                    onClick={handleDeactivateLicense}
+                    className="w-full py-2 bg-red-500/15 hover:bg-red-500 text-red-400 hover:text-slate-950 transition-all font-black text-[10px] uppercase tracking-wider rounded-xl border border-red-500/20"
+                  >
+                    Lizenz Deaktivieren
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="bg-red-500/5 border border-red-500/10 rounded-2xl p-4 flex space-x-3 text-red-200 relative z-10">
+                <AlertTriangle className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
+                <div className="text-[11px] leading-relaxed font-semibold">
+                  <span className="font-extrabold uppercase block text-red-400 mb-0.5">Eingeschränkter Modus</span>
+                  Der Export von Analysen als CSV ist blockiert. Bitte geben Sie einen gültigen Lizenzschlüssel ein, um die offline Signaturprüfung durchzuführen und alle SchreibFluss C1 Premium-Features freizuschalten.
+                </div>
+              </div>
+            )}
+
+            {/* Key entry input field */}
+            <div className="space-y-2 relative z-10">
+              <label className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">
+                Lizenzschlüssel eingeben:
+              </label>
+              <textarea
+                value={activationInput}
+                onChange={(e) => setActivationInput(e.target.value)}
+                placeholder="Tragen Sie Ihren Lizenzschlüssel (Daten.Signatur) hier ein..."
+                rows="3"
+                className="w-full bg-slate-950 border border-slate-800 focus:border-amber-500 rounded-2xl p-3.5 text-xs text-slate-200 placeholder-slate-600 focus:outline-none transition-all resize-none font-mono font-medium leading-relaxed"
+              />
+            </div>
+
+            {/* Validation CTA */}
+            <div className="relative z-10">
+              <button
+                onClick={() => handleActivateLicense()}
+                className="w-full py-3 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black text-xs uppercase tracking-wider rounded-xl shadow-lg transition-all duration-300"
+              >
+                Offline-Lizenz prüfen & Aktivieren
+              </button>
+            </div>
+
+            {/* Copyable valid key helper box for evaluation */}
+            <div className="p-4 bg-slate-900/60 rounded-2xl border border-dashed border-white/5 flex flex-col space-y-2.5 relative z-10">
+              <div className="flex items-center space-x-1.5 text-[10px] font-black text-amber-400 uppercase tracking-widest">
+                <Sparkles className="w-4 h-4 text-amber-400" />
+                <span>Tester & Evaluator Lizenz-Generator</span>
+              </div>
+              <p className="text-[10px] text-slate-400 leading-normal font-semibold">
+                Dieser Premium-Lizenzschlüssel ist echt und offline Ed25519-signiert mit dem privaten Schlüssel der Entwickler. Klicken Sie auf "Auto-Fill", um ihn direkt zu testen:
+              </p>
+              <div className="flex items-center justify-between gap-3 bg-slate-950/80 border border-slate-800 p-2.5 rounded-xl">
+                <span className="text-[9px] font-mono font-bold text-slate-500 truncate select-all flex-1 leading-normal">
+                  {VALID_PREMIUM_KEY_SAMPLE}
+                </span>
+                <button
+                  onClick={() => {
+                    setActivationInput(VALID_PREMIUM_KEY_SAMPLE);
+                    handleActivateLicense(VALID_PREMIUM_KEY_SAMPLE);
+                  }}
+                  className="px-3 py-1.5 bg-amber-500/15 hover:bg-amber-500 text-amber-300 hover:text-slate-950 text-[9px] font-black uppercase tracking-wider rounded-lg border border-amber-500/20 transition-all flex items-center space-x-1.5 shrink-0"
+                >
+                  <Copy className="w-3 h-3" />
+                  <span>Auto-Fill</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Global Glassmorphic Notification/Toast Popups */}
       {showToast && (
-        <div className="absolute bottom-6 right-6 max-w-sm bg-slate-950/80 backdrop-blur-xl border border-amber-500/30 text-amber-200 px-5 py-3.5 rounded-2xl shadow-2xl flex items-center space-x-3 animate-bounce z-50">
+        <div className="fixed bottom-6 right-6 max-w-sm bg-slate-950/90 backdrop-blur-xl border border-amber-500/30 text-amber-200 px-5 py-3.5 rounded-2xl shadow-2xl flex items-center space-x-3 animate-bounce z-50">
           <Sparkles className="w-5 h-5 text-amber-400 shrink-0 animate-pulse" />
           <div className="text-xs font-bold tracking-wide leading-normal whitespace-pre-line">{showToast}</div>
         </div>

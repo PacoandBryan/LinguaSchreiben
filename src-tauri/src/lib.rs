@@ -1,5 +1,6 @@
 pub mod vault;
 pub mod mcp_server;
+pub mod license;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -14,6 +15,7 @@ pub fn run() {
             vault::read_document,
             vault::save_draft,
             vault::export_analytics_csv,
+            license::validate_license_key,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
