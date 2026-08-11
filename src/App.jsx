@@ -210,10 +210,14 @@ export default function App() {
   const [isExporting, setIsExporting] = useState(false);
   const [showToast, setShowToast] = useState(null);
 
-  // Focus Mode, Mcp Settings, tabs
+  // Focus Mode, Left Sidebar Open state, Mcp Settings, tabs
   const [isFocusMode, setIsFocusMode] = useState(false);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [isNewDocOpen, setIsNewDocOpen] = useState(false);
   const [isMcpSettingsOpen, setIsMcpSettingsOpen] = useState(false);
+
+  // MCP Tasks real-time state loaded from mcp-update-tasklist event
+  const [mcpTasks, setMcpTasks] = useState([]);
 
   // Navigation Tabs: 'editor' or 'premium-suite'
   const [activeTab, setActiveTab] = useState('editor');
@@ -302,27 +306,120 @@ export default function App() {
     syncWithBackend();
   }, [activeDocId]);
 
-  // Global Keybindings & Keyboard Shortcuts system
+  // Tauri Event Listeners for Real-time MCP updates
+  useEffect(() => {
+    let unlistenHighlight, unlistenTasklist, unlistenCefr;
+
+    const setupListeners = async () => {
+      if (isTauri) {
+        try {
+          const { listen } = await import('@tauri-apps/api/event');
+
+          unlistenHighlight = await listen('mcp-highlight-errors', (event) => {
+            const errors = event.payload; // array of errors
+            console.log("mcp-highlight-errors received from Rust MCP:", errors);
+            setDocuments(prevDocs =>
+              prevDocs.map(doc => {
+                if (doc.id === activeDocId) {
+                  const logs = [...doc.draftLogs];
+                  if (logs.length > 0) {
+                    const lastLog = { ...logs[logs.length - 1] };
+                    lastLog.cefr_data = {
+                      ...lastLog.cefr_data,
+                      errors: errors
+                    };
+                    logs[logs.length - 1] = lastLog;
+                  }
+                  return { ...doc, draftLogs: logs };
+                }
+                return doc;
+              })
+            );
+            triggerToast(`MCP: ${errors.length} Korrekturen im Text markiert!`);
+          });
+
+          unlistenTasklist = await listen('mcp-update-tasklist', (event) => {
+            const tasks = event.payload; // array of strings
+            console.log("mcp-update-tasklist received from Rust MCP:", tasks);
+            setMcpTasks(tasks);
+            triggerToast(`MCP: ${tasks.length} Aufgaben in die Sidebar geladen!`);
+          });
+
+          unlistenCefr = await listen('mcp-update-cefr', (event) => {
+            const data = event.payload; // cefr_level, score, aufgabe, cohesion, vocabulary, grammar, spelling
+            console.log("mcp-update-cefr received from Rust MCP:", data);
+            setDocuments(prevDocs =>
+              prevDocs.map(doc => {
+                if (doc.id === activeDocId) {
+                  const logs = [...doc.draftLogs];
+                  if (logs.length > 0) {
+                    const lastLog = { ...logs[logs.length - 1] };
+                    lastLog.cefr_data = {
+                      ...lastLog.cefr_data,
+                      cefr_level: data.cefr_level || lastLog.cefr_data.cefr_level,
+                      score: typeof data.score === 'number' ? data.score : lastLog.cefr_data.score,
+                      aufgabe: typeof data.aufgabe === 'number' ? data.aufgabe : lastLog.cefr_data.aufgabe,
+                      cohesion: typeof data.cohesion === 'number' ? data.cohesion : lastLog.cefr_data.cohesion,
+                      vocabulary: typeof data.vocabulary === 'number' ? data.vocabulary : lastLog.cefr_data.vocabulary,
+                      grammar: typeof data.grammar === 'number' ? data.grammar : lastLog.cefr_data.grammar,
+                      spelling: typeof data.spelling === 'number' ? data.spelling : lastLog.cefr_data.spelling,
+                    };
+                    logs[logs.length - 1] = lastLog;
+                  }
+                  return { ...doc, draftLogs: logs };
+                }
+                return doc;
+              })
+            );
+            triggerToast(`MCP: CEFR-Level auf ${data.cefr_level} (${data.score}%) aktualisiert!`);
+          });
+        } catch (e) {
+          console.error("Failed to bind Tauri event listeners:", e);
+        }
+      }
+    };
+
+    setupListeners();
+
+    return () => {
+      if (unlistenHighlight) unlistenHighlight();
+      if (unlistenTasklist) unlistenTasklist();
+      if (unlistenCefr) unlistenCefr();
+    };
+  }, [activeDocId]);
+
+  // Global Keybindings & Keyboard Shortcuts system (Cmd / Ctrl based)
   useEffect(() => {
     const handleKeyDown = (e) => {
       const isCmdOrCtrl = e.metaKey || e.ctrlKey;
 
-      if (isCmdOrCtrl && e.key.toLowerCase() === 'b') {
+      // Toggle Left Sidebar: Cmd+B / Ctrl+B
+      if (isCmdOrCtrl && !e.shiftKey && e.key.toLowerCase() === 'b') {
         e.preventDefault();
-        handleSaveDraft();
+        setIsSidebarOpen(prev => !prev);
+        triggerToast(!isSidebarOpen ? "Seitenleiste eingeblendet" : "Seitenleiste ausgeblendet");
       }
 
+      // Toggle Focus Mode: Cmd+Shift+F / Ctrl+Shift+F
       if (isCmdOrCtrl && e.shiftKey && e.key.toLowerCase() === 'f') {
         e.preventDefault();
         setIsFocusMode(prev => !prev);
         triggerToast(!isFocusMode ? "Fokus-Modus aktiviert (Ablenkungsfrei)" : "Standard-Modus wiederhergestellt");
       }
 
+      // Open New Document Modal: Cmd+N / Ctrl+N
       if (isCmdOrCtrl && e.key.toLowerCase() === 'n') {
         e.preventDefault();
         setIsNewDocOpen(true);
       }
 
+      // Open Settings / MCP Config: Cmd+, / Ctrl+,
+      if (isCmdOrCtrl && e.key === ',') {
+        e.preventDefault();
+        setIsMcpSettingsOpen(prev => !prev);
+      }
+
+      // Close open modals or exit Focus Mode on ESC
       if (e.key === 'Escape') {
         if (isNewDocOpen) {
           setIsNewDocOpen(false);
@@ -339,7 +436,7 @@ export default function App() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activeDoc, documents, isFocusMode, isNewDocOpen, isMcpSettingsOpen, isActivationOpen]);
+  }, [isSidebarOpen, isFocusMode, isNewDocOpen, isMcpSettingsOpen, isActivationOpen]);
 
   const handleTextChange = (e) => {
     setDocuments(prevDocs =>
@@ -604,8 +701,8 @@ export default function App() {
       {/* Main Workspace Layout */}
       <div className="flex-1 flex overflow-hidden relative z-10">
 
-        {/* Left Sidebar (Hidden in Focus Mode) */}
-        {!isFocusMode && (
+        {/* Left Sidebar (Hidden in Focus Mode or when toggled via keyboard shortcut) */}
+        {!isFocusMode && isSidebarOpen && (
           <Sidebar
             documents={documents}
             activeDocId={activeDocId}
@@ -759,7 +856,11 @@ export default function App() {
 
         {/* Right Evaluation Sidebar (Hidden in Focus Mode or Settings suite) */}
         {!isFocusMode && activeTab === 'editor' && (
-          <EvaluationSidebar activeDoc={activeDoc} onFixError={handleFixError} />
+          <EvaluationSidebar
+            activeDoc={activeDoc}
+            onFixError={handleFixError}
+            mcpTasks={mcpTasks}
+          />
         )}
 
       </div>

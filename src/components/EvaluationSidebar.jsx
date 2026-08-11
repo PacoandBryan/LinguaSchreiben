@@ -2,7 +2,7 @@ import React from 'react';
 import { Award, History, Sparkles, AlertTriangle, CheckCircle, Flame } from 'lucide-react';
 import CefrGauge from './CefrGauge';
 
-export default function EvaluationSidebar({ activeDoc, onFixError }) {
+export default function EvaluationSidebar({ activeDoc, onFixError, mcpTasks = [] }) {
   const activeLogs = activeDoc?.draftLogs || [];
   const latestLog = activeLogs[activeLogs.length - 1];
 
@@ -110,6 +110,27 @@ export default function EvaluationSidebar({ activeDoc, onFixError }) {
           </div>
         </div>
 
+        {/* 2.5 Real-time MCP Checklist Tasks */}
+        {mcpTasks && mcpTasks.length > 0 && (
+          <div className="space-y-3.5">
+            <div className="flex items-center space-x-1.5">
+              <Sparkles className="w-4 h-4 text-amber-400 animate-spin" style={{ animationDuration: '4s' }} />
+              <span className="text-[10px] font-black text-slate-400 tracking-widest uppercase">MCP Korrekturziele ({mcpTasks.length})</span>
+            </div>
+            <div className="space-y-3 bg-amber-500/5 p-4 border border-amber-500/20 rounded-2xl">
+              {mcpTasks.map((task, idx) => (
+                <div key={idx} className="flex items-start space-x-2.5 text-xs text-slate-300 font-semibold leading-relaxed">
+                  <input
+                    type="checkbox"
+                    className="rounded border-white/10 bg-slate-950 text-amber-500 focus:ring-0 focus:ring-offset-0 w-4 h-4 mt-0.5 cursor-pointer"
+                  />
+                  <span>{task}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* 3. Actionable Correction Task List */}
         <div className="space-y-3.5">
           <div className="flex items-center justify-between">
@@ -158,7 +179,7 @@ export default function EvaluationSidebar({ activeDoc, onFixError }) {
                   </div>
 
                   {/* German Explanation */}
-                  <p className="text-[10px] text-slate-400 leading-relaxed leading-normal">
+                  <p className="text-[10px] text-slate-400 leading-normal">
                     {err.explanation}
                   </p>
 
