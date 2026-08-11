@@ -735,19 +735,15 @@ export default function App() {
         <div className="flex items-center space-x-3">
           <button
             onClick={() => setIsActivationOpen(true)}
-            className={`text-[9px] font-black tracking-wider uppercase px-3 py-1 rounded-full border flex items-center space-x-1.5 transition-all duration-300 ${
-              licenseInfo.active
-                ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
-                : 'bg-red-500/10 text-red-400 border-red-400/20 animate-pulse hover:bg-red-500/20'
-            }`}
+            className="bg-slate-900/60 border border-slate-800 hover:border-slate-700 hover:text-white text-slate-300 px-3 py-1.5 rounded-xl flex items-center space-x-2 text-[9px] font-black tracking-wider uppercase transition-all duration-300"
           >
-            <Key className="w-3 h-3" />
-            <span>{licenseInfo.active ? `AKTIVIERT: ${licenseInfo.ownerName}` : 'UNLIZENZIERT (Premium freischalten)'}</span>
+            <span className={`w-1.5 h-1.5 rounded-full ${licenseInfo.active ? 'bg-emerald-400' : 'bg-amber-500'}`} />
+            <span>{licenseInfo.active ? `LIZENZ: ${licenseInfo.ownerName}` : 'LIZENZ: FREISCHALTEN'}</span>
           </button>
 
-          <div className="text-[10px] font-black text-emerald-400 bg-emerald-500/10 px-3 py-1 rounded-full border border-emerald-500/20 flex items-center space-x-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-            <span className="tracking-widest uppercase">{isTauri ? "TAURI BACKEND" : "PREVIEW MODUS"}</span>
+          <div className="bg-slate-900/60 border border-slate-800 text-slate-300 px-3 py-1.5 rounded-xl flex items-center space-x-2 text-[9px] font-black tracking-wider uppercase">
+            <span className="w-1.5 h-1.5 rounded-full bg-blue-400" />
+            <span>{isTauri ? "MODUS: TAURI BACKEND" : "MODUS: PREVIEW"}</span>
           </div>
         </div>
 

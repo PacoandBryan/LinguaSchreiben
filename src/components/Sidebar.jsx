@@ -13,7 +13,7 @@ export default function Sidebar({
   const safeDocs = Array.isArray(documents) ? documents : [];
 
   return (
-    <div className="w-64 glass-panel border-r border-slate-800/40 flex flex-col shrink-0 relative overflow-hidden h-full">
+    <div className="w-56 glass-panel border-r border-slate-800/40 flex flex-col shrink-0 relative overflow-hidden h-full">
       {/* Background sapphire glow */}
       <div className="absolute top-[-100px] left-[-100px] w-[300px] h-[300px] rounded-full ambient-glow-sapphire pointer-events-none z-0" />
 
@@ -29,8 +29,8 @@ export default function Sidebar({
             <Plus className="w-4 h-4" />
           </button>
         </div>
-        <div className="text-xs text-slate-300 flex items-center space-x-2.5 bg-white/3 p-3 rounded-2xl border border-white/5 shadow-inner">
-          <BookOpen className="w-4 h-4 text-amber-400 shrink-0" />
+        <div className="text-[11px] text-slate-300 flex items-center space-x-2 bg-white/3 p-2.5 rounded-2xl border border-white/5 shadow-inner">
+          <BookOpen className="w-3.5 h-3.5 text-amber-500 shrink-0" />
           <span className="font-semibold truncate">C1 Vorbereitung aktiv</span>
         </div>
       </div>
@@ -47,16 +47,16 @@ export default function Sidebar({
             <button
               key={doc.id}
               onClick={() => setActiveDocId(doc.id)}
-              className={`w-full text-left p-4 rounded-2xl flex flex-col space-y-2 transition-all duration-300 border scale-100 hover:scale-[1.01] active:scale-[0.98] ${
+              className={`w-full text-left p-3 rounded-2xl flex flex-col space-y-1.5 transition-all duration-300 border scale-100 hover:scale-[1.01] active:scale-[0.98] ${
                 isActive
                   ? 'bg-amber-500/10 border-amber-500/30 text-amber-200 shadow-lg shadow-amber-950/20'
                   : 'bg-white/2 hover:bg-white/4 border-transparent text-slate-300 hover:text-slate-100 hover:shadow-md'
               }`}
             >
-              <div className="flex items-center space-x-2 justify-between w-full">
+              <div className="flex items-center space-x-1.5 justify-between w-full">
                 <span className="font-bold text-xs truncate flex-1 leading-normal">{doc.title || "Unbenanntes Dokument"}</span>
                 {latestLevel && (
-                  <span className="text-[9px] px-2 py-0.5 rounded-md font-black bg-amber-500/10 text-amber-300 border border-amber-500/20 tracking-wider">
+                  <span className="text-[9px] px-1.5 py-0.5 rounded-md font-black bg-amber-500/10 text-amber-300 border border-amber-500/20 tracking-wider">
                     {latestLevel}
                   </span>
                 )}
@@ -72,17 +72,17 @@ export default function Sidebar({
         })}
       </div>
 
-      {/* Sidebar Footer with Spatial Breathability */}
-      <div className="p-5 border-t border-white/5 bg-slate-950/40 relative z-10 shrink-0">
+      {/* Sidebar Footer with Spatial Breathability - Premium Streamlined Elegant Design */}
+      <div className="p-4 border-t border-white/5 bg-slate-950/40 relative z-10 shrink-0">
         <button
           onClick={handleExportCSV}
           disabled={isExporting}
-          className="w-full flex items-center justify-center space-x-2 py-3 px-4 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 active:from-amber-600 active:to-amber-700 text-slate-950 rounded-2xl text-xs font-black tracking-wider uppercase shadow-xl shadow-amber-500/5 hover:shadow-amber-500/15 active:shadow-none transition-all duration-300 disabled:opacity-50 scale-100 hover:scale-[1.01] active:scale-[0.98]"
+          className="w-full flex items-center justify-center space-x-2 py-2.5 px-3 bg-slate-900/60 hover:bg-amber-500/10 active:bg-amber-500/20 text-amber-400 border border-amber-500/20 hover:border-amber-500/40 rounded-2xl text-[10px] font-black tracking-wider uppercase transition-all duration-300 disabled:opacity-50 scale-100 hover:scale-[1.01] active:scale-[0.98]"
         >
-          <Download className="w-4 h-4 text-slate-950 stroke-[2.5]" />
+          <Download className="w-3.5 h-3.5 text-amber-400 stroke-[2.5]" />
           <span>{isExporting ? 'EXPORTIERE...' : 'ANALYSEN EXPORTIEREN'}</span>
         </button>
-        <div className="text-[9px] tracking-[0.2em] font-black text-slate-500 text-center mt-3 uppercase">
+        <div className="text-[8px] tracking-[0.2em] font-black text-slate-500 text-center mt-2.5 uppercase">
           Speichert analytics_history.csv
         </div>
       </div>

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Calendar, Lock, Unlock, CheckCircle, AlertTriangle, ChevronRight, Sliders, Info, Sparkles } from 'lucide-react';
+import { Calendar, Lock, Unlock, CheckCircle, AlertTriangle, Sliders, Info, Sparkles } from 'lucide-react';
 
 export default function ScheduleLock({ documents = [] }) {
   // Load configuration from localStorage or default
@@ -27,7 +27,6 @@ export default function ScheduleLock({ documents = [] }) {
   }, [schedule]);
 
   // Check if configuration is locked
-  // Rule: Locked on the 1st day of every month. Or if forced via simulation.
   const isLocked = forceFirstOfMonth || simulateDate === 1;
 
   // Toggle selected day
@@ -65,12 +64,7 @@ export default function ScheduleLock({ documents = [] }) {
     return new Date().toLocaleString('de-DE', { month: 'long' });
   };
 
-  // Generate mock history or read real document logs to build the grid
-  // We'll map the days of the current month.
-  // To make it look extremely realistic, we'll populate the current month with:
-  // - Completed days (matches simulated writing activity)
-  // - Missed days (past days that were target days but weren't completed)
-  // - Pending future days
+  // Render Calendar Cells
   const renderCalendarCells = () => {
     const daysInMonth = getDaysInMonth();
     const todayNum = simulateDate;
@@ -93,7 +87,7 @@ export default function ScheduleLock({ documents = [] }) {
       });
     });
 
-    // Add some default mock completed days if no logs exist yet to make it beautiful
+    // Default mock completed days if none exist
     if (completedDaysSet.size === 0) {
       completedDaysSet.add(2);
       completedDaysSet.add(4);
@@ -102,18 +96,16 @@ export default function ScheduleLock({ documents = [] }) {
     }
 
     for (let day = 1; day <= daysInMonth; day++) {
-      // Find day of week (1 = Monday, ..., 7 = Sunday)
       const dateObj = new Date(year, month, day);
-      let dayOfWeek = dateObj.getDay(); // 0 = Sunday, 1 = Monday ...
+      let dayOfWeek = dateObj.getDay();
       if (dayOfWeek === 0) dayOfWeek = 7;
 
       const isTargetDay = schedule.selectedDays.includes(dayOfWeek);
       const isCompleted = completedDaysSet.has(day);
       const isPast = day < todayNum;
       const isToday = day === todayNum;
-      const isFuture = day > todayNum;
 
-      let status = 'neutral'; // neutral, target-pending, completed, missed, future-target
+      let status = 'neutral';
       if (isCompleted) {
         status = 'completed';
       } else if (isTargetDay) {
@@ -124,7 +116,7 @@ export default function ScheduleLock({ documents = [] }) {
         } else {
           status = 'target-future';
         }
-      } else if (isFuture) {
+      } else if (day > todayNum) {
         status = 'future';
       }
 
@@ -153,83 +145,72 @@ export default function ScheduleLock({ documents = [] }) {
     : 100;
 
   return (
-    <div className="glass-panel border border-white/5 rounded-3xl p-6 relative overflow-hidden backdrop-blur-xl bg-slate-950/40 text-slate-100 flex flex-col space-y-6">
+    <div className="glass-panel border border-white/5 rounded-3xl p-6 relative overflow-hidden backdrop-blur-xl bg-slate-950/40 text-slate-100 flex flex-col space-y-6 min-h-[580px]">
 
-      {/* Decorative sapphire/violet background glows */}
+      {/* Decorative background glows */}
       <div className="absolute top-[-50px] right-[-50px] w-64 h-64 rounded-full bg-indigo-500/10 blur-3xl pointer-events-none z-0" />
       <div className="absolute bottom-[-50px] left-[-50px] w-64 h-64 rounded-full bg-violet-500/10 blur-3xl pointer-events-none z-0" />
 
-      {/* Header section with status */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/5 pb-5 relative z-10">
+      {/* Header section with status - balanced state messaging */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/5 pb-5 relative z-10">
         <div className="flex items-center space-x-3">
-          <div className="p-2.5 bg-amber-500/10 text-amber-400 rounded-2xl border border-amber-500/20">
+          <div className="p-2.5 bg-slate-900/60 border border-slate-800 text-amber-400 rounded-2xl shrink-0">
             <Calendar className="w-5 h-5" />
           </div>
           <div>
             <h2 className="text-sm font-black uppercase tracking-wider text-slate-200">Streak-Sollplaner</h2>
-            <p className="text-[11px] text-slate-400 font-medium">Legen Sie Ihr wöchentliches Schreibziel fest</p>
+            <p className="text-[11px] text-slate-400 font-medium">Sollziele und Schreibfrequenz konfigurieren</p>
           </div>
         </div>
 
-        {/* Lock Status pill */}
-        <div className={`flex items-center space-x-2 px-4 py-1.5 rounded-full border text-xs font-bold uppercase tracking-wider transition-all duration-300 ${
+        {/* Unified, balanced status pills */}
+        <div className={`flex items-center space-x-2 px-3.5 py-1.5 rounded-xl border text-[10px] font-black uppercase tracking-wider transition-all duration-300 self-start sm:self-auto ${
           isLocked
-            ? 'bg-red-500/10 text-red-400 border-red-500/20 shadow-md shadow-red-950/20'
-            : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+            ? 'bg-red-950/20 text-red-400 border-red-500/20'
+            : 'bg-slate-900/60 text-slate-300 border-slate-800'
         }`}>
-          {isLocked ? (
-            <>
-              <Lock className="w-3.5 h-3.5 text-red-400" />
-              <span>Gesperrt (1. des Monats)</span>
-            </>
-          ) : (
-            <>
-              <Unlock className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Bearbeitbar</span>
-            </>
-          )
-        }
+          <Lock className={`w-3.5 h-3.5 ${isLocked ? 'text-red-400' : 'text-slate-500'}`} />
+          <span>STATUS: {isLocked ? 'GESPERRT' : 'BEARBEITBAR'}</span>
         </div>
       </div>
 
-      {/* Two column setup config and visual calendar */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 relative z-10">
+      {/* Optimized Column Ratios - 4:8 for cleaner visual spacing and room */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 relative z-10 flex-1">
 
-        {/* Left Side: Schedule configuration form */}
-        <div className="lg:col-span-5 flex flex-col space-y-5">
+        {/* Left Side: Configuration Section (col-span-4 for a balanced narrower footprint) */}
+        <div className="lg:col-span-4 flex flex-col space-y-5">
           <div className="flex items-center space-x-2 text-[10px] font-black text-slate-400 uppercase tracking-widest">
-            <Sliders className="w-3.5 h-3.5 text-amber-400" />
-            <span>Sollplan Konfiguration</span>
+            <Sliders className="w-3.5 h-3.5 text-amber-500" />
+            <span>Sollplaner</span>
           </div>
 
-          <div className="bg-slate-900/40 rounded-2xl p-4 border border-white/5 space-y-5">
+          <div className="bg-[#05070c]/50 rounded-2xl p-4 border border-white/5 space-y-4">
             {/* Daily word goal */}
-            <div className="space-y-2">
-              <label className="text-xs font-bold text-slate-300 flex justify-between">
-                <span>Tägliches Wortziel:</span>
-                <span className="text-amber-400 font-extrabold">{schedule.dailyWordGoal} Wörter</span>
+            <div className="space-y-1.5">
+              <label className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+                Tägliches Wortziel:
               </label>
               <select
                 value={schedule.dailyWordGoal}
                 onChange={handleGoalChange}
                 disabled={isLocked}
-                className="w-full bg-slate-950 border border-white/10 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-amber-500 text-slate-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full bg-slate-950 border border-white/10 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:border-amber-500 text-slate-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               >
-                <option value="100">100 Wörter (Einstieg)</option>
+                <option value="100">100 Wörter</option>
                 <option value="200">200 Wörter</option>
-                <option value="250">250 Wörter (Standard C1)</option>
+                <option value="250">250 Wörter</option>
                 <option value="300">300 Wörter</option>
-                <option value="400">400 Wörter (Intensiv)</option>
-                <option value="500">500 Wörter (Profi)</option>
+                <option value="400">400 Wörter</option>
+                <option value="500">500 Wörter</option>
               </select>
             </div>
 
             {/* Target days selection */}
-            <div className="space-y-3">
-              <label className="text-xs font-bold text-slate-300">
-                Soll-Tage pro Woche ({schedule.selectedDays.length} Tage):
+            <div className="space-y-2">
+              <label className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+                Soll-Tage ({schedule.selectedDays.length} Tage):
               </label>
-              <div className="flex justify-between gap-1.5">
+              <div className="grid grid-cols-4 gap-1.5">
                 {daysOfWeekLabels.map((dayLabel, idx) => {
                   const dayNum = idx + 1;
                   const isSelected = schedule.selectedDays.includes(dayNum);
@@ -239,10 +220,10 @@ export default function ScheduleLock({ documents = [] }) {
                       type="button"
                       disabled={isLocked}
                       onClick={() => handleToggleDay(dayNum)}
-                      className={`flex-1 h-9 rounded-xl flex items-center justify-center text-xs font-bold transition-all ${
+                      className={`h-8 rounded-lg flex items-center justify-center text-[10px] font-bold transition-all border ${
                         isSelected
-                          ? 'bg-gradient-to-br from-amber-500 to-amber-600 text-slate-950 shadow-md shadow-amber-500/10'
-                          : 'bg-slate-950 hover:bg-slate-900 border border-white/5 text-slate-400'
+                          ? 'bg-amber-500/10 text-amber-200 border-amber-500/30'
+                          : 'bg-slate-950/40 hover:bg-slate-900/60 border-white/5 text-slate-500 hover:text-slate-300'
                       } disabled:opacity-50 disabled:cursor-not-allowed`}
                     >
                       {dayLabel}
@@ -253,47 +234,48 @@ export default function ScheduleLock({ documents = [] }) {
             </div>
           </div>
 
-          {/* Locked Explanation banner */}
-          {isLocked && (
-            <div className="p-4 rounded-2xl bg-red-500/5 border border-red-500/20 flex space-x-3 text-red-200">
-              <Lock className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
-              <div className="text-[11px] leading-relaxed font-semibold">
-                <span className="font-extrabold uppercase block text-red-400 mb-0.5">Sperrung Aktiviert</span>
-                Der Sollplan ist am 1. des Monats automatisch eingefroren worden, um die Trainingsdisziplin zu wahren. Änderungen sind erst im nächsten Kalendermonat wieder möglich.
+          {/* Warning Boxes redesigned to reduce typographic and cognitive density */}
+          {isLocked ? (
+            <div className="p-4 rounded-2xl bg-red-950/20 border border-red-500/20 flex space-x-3 text-slate-300 text-xs leading-relaxed font-semibold">
+              <Lock className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+              <div>
+                <span className="font-extrabold uppercase text-red-400 tracking-wider block text-[10px] mb-1">
+                  Plan eingefroren
+                </span>
+                Der Plan sperrt sich automatisch am 1. Tag des Monats zur Stärkung Ihrer Schreibdisziplin.
               </div>
             </div>
-          )}
-
-          {/* Locked Info when not locked */}
-          {!isLocked && (
-            <div className="p-4 rounded-2xl bg-amber-500/5 border border-amber-500/20 flex space-x-3 text-amber-200">
-              <Info className="w-5 h-5 text-amber-400 shrink-0 mt-0.5 animate-pulse" />
-              <div className="text-[11px] leading-relaxed font-semibold">
-                <span className="font-extrabold uppercase block text-amber-400 mb-0.5">Vorschau Monatssperre</span>
-                Konfigurieren Sie jetzt Ihren Schreibplan. Am 1. Tag des nächsten Kalendermonats wird dieser Plan automatisch gesperrt.
+          ) : (
+            <div className="p-4 rounded-2xl bg-slate-900/40 border border-slate-800 flex space-x-3 text-slate-400 text-xs leading-relaxed font-medium">
+              <Info className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
+              <div>
+                <span className="font-black uppercase text-slate-300 tracking-wider block text-[10px] mb-1">
+                  Vorschau Monatssperre
+                </span>
+                Richten Sie Ihr Schreibziel ein. Dieser Plan wird am 1. Tag des Folgemonats automatisch eingefroren.
               </div>
             </div>
           )}
         </div>
 
-        {/* Right Side: Activity Grid Calendar */}
-        <div className="lg:col-span-7 flex flex-col space-y-4">
+        {/* Right Side: Activity Grid Calendar (col-span-8 for maximum breathability) */}
+        <div className="lg:col-span-8 flex flex-col space-y-3.5 h-full">
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center space-x-1.5">
               <Calendar className="w-3.5 h-3.5 text-indigo-400" />
               <span>Aktivitätsraster — {getCurrentMonthName()}</span>
             </span>
 
-            {/* Quick Metrics */}
-            <div className="text-[10px] font-extrabold bg-indigo-500/10 text-indigo-300 border border-indigo-500/20 px-2.5 py-0.5 rounded-full flex items-center space-x-1.5">
+            {/* Premium, low-saturation criteria indicator */}
+            <div className="text-[9px] font-extrabold bg-slate-900/60 text-indigo-300 border border-slate-800 px-3 py-1 rounded-xl flex items-center space-x-1.5">
               <span>Soll-Quote:</span>
-              <span className="text-emerald-400">{streakAccuracy}% ({totalCompleted} / {targetDaysThisMonth})</span>
+              <span className="text-emerald-400 font-black">{streakAccuracy}% ({totalCompleted}/{targetDaysThisMonth})</span>
             </div>
           </div>
 
-          <div className="bg-slate-900/30 border border-white/5 rounded-2xl p-5 relative overflow-hidden flex flex-col justify-between h-full">
-            {/* Calendar grid labels */}
-            <div className="grid grid-cols-7 gap-1.5 text-center mb-2.5">
+          <div className="bg-[#05070c]/30 border border-white/5 rounded-2xl p-4.5 flex flex-col justify-between h-full min-h-[300px]">
+            {/* Week labels */}
+            <div className="grid grid-cols-7 gap-2 text-center mb-1.5">
               {daysOfWeekLabels.map(label => (
                 <span key={label} className="text-[9px] font-black uppercase text-slate-500 tracking-wider">
                   {label}
@@ -301,100 +283,99 @@ export default function ScheduleLock({ documents = [] }) {
               ))}
             </div>
 
-            {/* Calendar cells */}
-            <div className="grid grid-cols-7 gap-2">
+            {/* Calendar cell grid */}
+            <div className="grid grid-cols-7 gap-2 flex-1">
               {calendarCells.map((cell) => {
-                // Determine styling based on status
                 let cellStyle = 'bg-slate-950/40 border border-white/3 text-slate-600';
                 let iconElement = null;
 
                 if (cell.status === 'completed') {
-                  cellStyle = 'bg-gradient-to-br from-emerald-500/20 to-emerald-600/10 border-emerald-500/40 text-emerald-300 shadow-md shadow-emerald-950/20 font-black scale-105 z-10';
+                  cellStyle = 'bg-emerald-500/10 border-emerald-500/20 text-emerald-300 font-black scale-105 z-10';
                   iconElement = <CheckCircle className="w-2.5 h-2.5 text-emerald-400 absolute bottom-1 right-1" />;
                 } else if (cell.status === 'missed') {
-                  cellStyle = 'bg-red-500/10 border-red-500/20 text-red-300 font-bold';
+                  cellStyle = 'bg-red-500/10 border-red-500/10 text-red-400 font-bold';
                   iconElement = <AlertTriangle className="w-2.5 h-2.5 text-red-400 absolute bottom-1 right-1" />;
                 } else if (cell.status === 'target-today') {
-                  cellStyle = 'bg-amber-500/15 border-amber-500/50 text-amber-300 font-black animate-pulse';
+                  cellStyle = 'bg-amber-500/10 border-amber-500/30 text-amber-200 font-black animate-pulse';
                 } else if (cell.status === 'target-future') {
-                  cellStyle = 'border-dashed border-indigo-500/40 text-indigo-300 font-medium bg-indigo-950/10';
+                  cellStyle = 'border-dashed border-indigo-500/20 text-indigo-400 font-medium bg-indigo-950/5';
                 } else if (cell.status === 'future') {
-                  cellStyle = 'bg-slate-950/20 border-transparent text-slate-500';
+                  cellStyle = 'bg-slate-950/10 border-transparent text-slate-600';
                 }
 
                 if (cell.isToday) {
-                  cellStyle += ' ring-2 ring-amber-500 ring-offset-2 ring-offset-slate-950';
+                  cellStyle += ' ring-2 ring-amber-500/40 ring-offset-1 ring-offset-slate-950';
                 }
 
                 return (
                   <div
                     key={cell.day}
-                    className={`h-11 rounded-xl relative flex flex-col items-center justify-center transition-all ${cellStyle}`}
+                    className={`h-10 rounded-xl relative flex flex-col items-center justify-center transition-all ${cellStyle}`}
                     title={`Tag ${cell.day} - Status: ${cell.status}`}
                   >
-                    <span className="text-xs">{cell.day}</span>
+                    <span className="text-[11px]">{cell.day}</span>
                     {iconElement}
                   </div>
                 );
               })}
             </div>
 
-            {/* Grid legend indicators */}
-            <div className="flex flex-wrap items-center justify-between pt-5 mt-5 border-t border-white/5 text-[9px] font-black tracking-wider uppercase text-slate-500">
-              <div className="flex items-center space-x-1">
-                <span className="w-2.5 h-2.5 rounded bg-emerald-500/20 border border-emerald-500/40 block"></span>
+            {/* Low-density, highly readable legend panel */}
+            <div className="flex flex-wrap items-center justify-between pt-4 mt-4 border-t border-white/5 text-[9px] font-black tracking-wider uppercase text-slate-500 gap-2">
+              <div className="flex items-center space-x-1.5">
+                <span className="w-2 h-2 rounded bg-emerald-500/10 border border-emerald-500/20 block" />
                 <span>Erledigt</span>
               </div>
-              <div className="flex items-center space-x-1">
-                <span className="w-2.5 h-2.5 rounded bg-red-500/10 border border-red-500/20 block"></span>
+              <div className="flex items-center space-x-1.5">
+                <span className="w-2 h-2 rounded bg-red-500/10 border border-red-500/15 block" />
                 <span>Verpasst</span>
               </div>
-              <div className="flex items-center space-x-1">
-                <span className="w-2.5 h-2.5 rounded border border-dashed border-indigo-500/40 block"></span>
-                <span>Zukünftiges Soll</span>
+              <div className="flex items-center space-x-1.5">
+                <span className="w-2 h-2 rounded border border-dashed border-indigo-500/20 block" />
+                <span>Soll-Tag</span>
               </div>
-              <div className="flex items-center space-x-1">
-                <span className="w-2.5 h-2.5 rounded bg-slate-950/40 border border-white/5 block"></span>
-                <span>Kein Solltag</span>
+              <div className="flex items-center space-x-1.5">
+                <span className="w-2 h-2 rounded bg-slate-950/40 border border-white/5 block" />
+                <span>Neutral</span>
               </div>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Interactive Simulation Controls Panel for Evaluation */}
-      <div className="mt-2 p-4 bg-slate-900/50 border border-dashed border-white/5 rounded-2xl flex flex-col md:flex-row items-center justify-between gap-4">
-        <div className="flex items-center space-x-2 shrink-0">
-          <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
-          <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider">Evaluation & Simulation Cockpit</span>
+      {/* Simulator bar - standardized to look clean and fit the system */}
+      <div className="p-3 bg-slate-900/30 border border-white/5 rounded-2xl flex flex-col md:flex-row items-center justify-between gap-3 relative z-10">
+        <div className="flex items-center space-x-1.5 shrink-0">
+          <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+          <span className="text-[9px] font-black uppercase text-slate-400 tracking-wider">Planer-Simulator</span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-4 w-full md:w-auto md:justify-end text-[11px] font-semibold">
-          {/* Day of month slider */}
-          <div className="flex items-center space-x-2">
-            <span className="text-slate-400">Tag des Monats simulieren:</span>
+        <div className="flex flex-wrap items-center gap-3 w-full md:w-auto md:justify-end text-[10px] font-semibold">
+          {/* Slider */}
+          <div className="flex items-center space-x-1.5">
+            <span className="text-slate-500 text-[9px] uppercase tracking-wider">Tag simulieren:</span>
             <input
               type="range"
               min="1"
               max="31"
               value={simulateDate}
               onChange={(e) => setSimulateDate(parseInt(e.target.value))}
-              className="w-28 h-1 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-amber-500"
+              className="w-20 h-1 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-amber-500"
             />
             <span className="text-amber-400 font-extrabold w-4 text-right">{simulateDate}</span>
           </div>
 
-          <span className="text-slate-600 hidden md:inline">|</span>
+          <span className="text-slate-700 hidden md:inline">|</span>
 
-          {/* Force First Checkbox */}
-          <label className="flex items-center space-x-2 cursor-pointer text-slate-300 hover:text-white transition-colors">
+          {/* Force First */}
+          <label className="flex items-center space-x-2 cursor-pointer text-slate-400 hover:text-white transition-colors text-[9px] uppercase tracking-wider">
             <input
               type="checkbox"
               checked={forceFirstOfMonth}
               onChange={(e) => setForceFirstOfMonth(e.target.checked)}
-              className="rounded border-white/10 bg-slate-950 text-amber-500 focus:ring-0 focus:ring-offset-0 w-3.5 h-3.5"
+              className="rounded border-white/10 bg-slate-950 text-amber-500 focus:ring-0 focus:ring-offset-0 w-3 h-3"
             />
-            <span>Sperrung erzwingen (1. d. M.)</span>
+            <span>Sperrung erzwingen</span>
           </label>
         </div>
       </div>
