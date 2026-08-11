@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   FileText,
   Save,
@@ -29,6 +29,43 @@ import EditorOverlay from './components/EditorOverlay';
 import McpSettingsModal from './components/McpSettingsModal';
 import ScheduleLock from './components/ScheduleLock';
 import ThemeManager, { THEMES } from './components/ThemeManager';
+
+// React Error Boundary Class Component for Executive Resilience
+class ErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, error: null };
+  }
+
+  static getDerivedStateFromError(error) {
+    return { hasError: true, error };
+  }
+
+  componentDidCatch(error, errorInfo) {
+    console.error("ErrorBoundary caught an active runtime crash:", error, errorInfo);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="flex-1 p-8 flex flex-col items-center justify-center text-center bg-red-950/10 border border-red-500/20 rounded-3xl m-4 space-y-4">
+          <AlertTriangle className="w-12 h-12 text-red-400 animate-pulse" />
+          <h3 className="text-sm font-black uppercase tracking-widest text-red-300">Isoliertes Render-Dilemma</h3>
+          <p className="text-xs text-slate-400 max-w-md leading-relaxed font-semibold">
+            Ein Fehler in diesem Modul wurde erfolgreich isoliert, um das Hauptfenster der Anwendung vor einem Absturz zu schützen.
+          </p>
+          <button
+            onClick={() => this.setState({ hasError: false, error: null })}
+            className="px-4 py-2 bg-red-500/20 text-red-300 hover:bg-red-500 hover:text-slate-950 text-[10px] font-black uppercase tracking-wider rounded-xl border border-red-500/30 transition-all"
+          >
+            Modul Zurücksetzen
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 // Helper to access Tauri safely with web-fallback
 const isTauri = !!window.__TAURI_INTERNALS__;
@@ -68,7 +105,6 @@ async function tauriInvoke(cmd, args = {}) {
     } else if (cmd === 'export_analytics_csv') {
       return Promise.resolve("~/Documents/SchreibFlussVault/analytics_history.csv (Mock)");
     } else if (cmd === 'validate_license_key') {
-      // Mock validation in Web fallback (doing base64 parsing and signature check mimicry)
       try {
         const parts = args.keyString.trim().split('.');
         if (parts.length !== 2) {
@@ -160,7 +196,7 @@ export default function App() {
         id: "leserbrief_medien",
         title: "Leserbrief: Digitale Medien im Unterricht",
         category: "C1 Schreibaufgabe 1",
-        activeText: "Sehr geehrte Redaktion,\n\nich schreibe Ihnen bezüglich Ihres Artikels 'Lernen mit dem Tablet' vom 15. Oktober. Als angehender Lehrer halte ich die zunehmende Digitalisierung der Schulen für unumgänglich, jedoch müssen wir die Schattenseiten kritisch betrachten. \n\nEinerseits bieten digitale Unterrichtsmaterialien ungeahnte Möglichkeiten zur Differenzierung und Individualisierung. Lernende können im eigenen Tempo Aufgaben bearbeiten, während Lehrkräfte durch sofortige Auswertungen gezielt unterstützen können. Andererseits besteht die erhebliche Gefahr der sozialen Spaltung und kognitiven Überlastung, wenn Schülerinnen und Schüler ununterbrochen Bildschirmen ausgesetzt sind. Zudem erfordert der sinnvolle Einsatz moderner Medien eine fundierte Medienkompetenz aufseiten der Lehrkräfte, die oft in der Ausbildung vernachlässigt wird. \n\nZusammenfassend lässt sich sagen, dass Tablets herkömmliche Lehr- und Lernmethoden sinnvoll ergänzen, aber keinesfalls die pädagogische Interaktion ersetzen sollten.",
+        activeText: "Sehr geehrte Redaktion,\n\nich schreibe Ihnen bezüglich Ihres Artikels 'Lernen mit dem Tablet' vom 15. Oktober. Als angehender Lehrer halte ich die zunehmende Digitalisierung der Schulen für unumgänglich, jedoch müssen wir die Schattenseiten kritisch betrachten. \n\nEinerseits bieten digitale Unterrichtsmaterialien ungeahmte Möglichkeiten zur Differenzierung und Individualisierung. Lernende können im eigenen Tempo Aufgaben bearbeiten, während Lehrkräfte durch sofortige Auswertungen gezielt unterstützen können. Andererseits besteht die erhebliche Gefahr der sozialen Spaltung und kognitiven Überlastung, wenn Schülerinnen und Schüler ununterbrochen Bildschirmen ausgesetzt sind. Zudem erfordert der sinnvolle Einsatz moderner Medien eine fundierte Medienkompetenz aufseiten der Lehrkräfte, die oft in der Ausbildung vernachlässigt wird. \n\nZusammenfassend lässt sich sagen, dass Tablets herkömmliche Lehr- und Lernmethoden sinnvoll ergänzen, aber keinesfalls die pädagogische Interaktion ersetzen sollten.",
         draftLogs: [
           {
             draft_index: 1,
@@ -179,7 +215,7 @@ export default function App() {
                   category: "Wortstellung",
                   original: "ich schreibe wegen Artikel",
                   replacement: "ich schreibe Ihnen bezüglich Ihres Artikels",
-                  explanation: "Für das C1-Niveau is eine präzisere Präpositionalphrase mit Genitiv ('bezüglich Ihres Artikels') weitaus angemessener als das umgangssprachliche 'wegen'."
+                  explanation: "Für das C1-Niveau ist eine präzisere Präpositionalphrase mit Genitiv ('bezüglich Ihres Artikels') weitaus angemessener als das umgangssprachliche 'wegen'."
                 }
               ]
             },
@@ -187,7 +223,7 @@ export default function App() {
           },
           {
             draft_index: 2,
-            text: "Sehr geehrte Redaktion,\n\nich schreibe Ihnen bezüglich Ihres Artikels 'Lernen mit dem Tablet' vom 15. Oktober. Als angehender Lehrer halte ich die zunehmende Digitalisierung der Schulen für unumgänglich, jedoch müssen wir die Schattenseiten kritisch betrachten. \n\nEinerseits bieten digitale Unterrichtsmaterialien ungeahnte Möglichkeiten zur Differenzierung und Individualisierung. Lernende können im eigenen Tempo Aufgaben bearbeiten, während Lehrkräfte durch sofortige Auswertungen gezielt unterstützen können. Andererseits besteht die erhebliche Gefahr der sozialen Spaltung und kognitiven Überlastung, wenn Schülerinnen und Schüler ununterbrochen Bildschirmen ausgesetzt sind. Zudem erfordert der sinnvolle Einsatz moderner Medien eine fundierte Medienkompetenz aufseiten der Lehrkräfte, die oft in der Ausbildung vernachlässigt wird. \n\nZusammenfassend lässt sich sagen, dass Tablets herkömmliche Lehr- und Lernmethoden sinnvoll ergänzen, aber keinesfalls die pädagogische Interaktion ersetzen sollten.",
+            text: "Sehr geehrte Redaktion,\n\nich schreibe Ihnen bezüglich Ihres Artikels 'Lernen mit dem Tablet' vom 15. Oktober. Als angehender Lehrer halte ich die zunehmende Digitalisierung der Schulen für unumgänglich, jedoch müssen wir die Schattenseiten kritisch betrachten. \n\nEinerseits bieten digitale Unterrichtsmaterialien ungeahmte Möglichkeiten zur Differenzierung und Individualisierung. Lernende können im eigenen Tempo Aufgaben bearbeiten, während Lehrkräfte durch sofortige Auswertungen gezielt unterstützen können. Andererseits besteht die erhebliche Gefahr der sozialen Spaltung und kognitiven Überlastung, wenn Schülerinnen und Schüler ununterbrochen Bildschirmen ausgesetzt sind. Zudem erfordert der sinnvolle Einsatz moderner Medien eine fundierte Medienkompetenz aufseiten der Lehrkräfte, die oft in der Ausbildung vernachlässigt wird. \n\nZusammenfassend lässt sich sagen, dass Tablets herkömmliche Lehr- und Lernmethoden sinnvoll ergänzen, aber keinesfalls die pädagogische Interaktion ersetzen sollten.",
             cefr_data: {
               cefr_level: "C1",
               score: 89,
@@ -244,28 +280,37 @@ export default function App() {
 
   const activeDoc = documents.find(doc => doc.id === activeDocId) || documents[0];
 
+  // Ref to track the currently loaded activeDocId to prevent state sync race conditions
+  const activeDocIdRef = useRef(activeDocId);
+  useEffect(() => {
+    activeDocIdRef.current = activeDocId;
+  }, [activeDocId]);
+
   // Apply Theme CSS configuration
   useEffect(() => {
     localStorage.setItem('schreib_theme', currentTheme);
   }, [currentTheme]);
 
-  // Initial License Validation
+  // Initial License Validation with defensive unmount check
   useEffect(() => {
+    let isCurrent = true;
     const initLicenseCheck = async () => {
       if (licenseKey) {
         try {
           const res = await tauriInvoke('validate_license_key', { keyString: licenseKey });
-          if (res && res.valid) {
-            setLicenseInfo({
-              active: true,
-              ownerName: res.owner_name,
-              email: res.email,
-              issueDate: res.issue_date,
-              licenseType: res.license_type,
-              message: res.message
-            });
-          } else {
-            setLicenseInfo(prev => ({ ...prev, active: false, message: res ? res.message : "Lizenzprüfung fehlgeschlagen." }));
+          if (isCurrent) {
+            if (res && res.valid) {
+              setLicenseInfo({
+                active: true,
+                ownerName: res.owner_name,
+                email: res.email,
+                issueDate: res.issue_date,
+                licenseType: res.license_type,
+                message: res.message
+              });
+            } else {
+              setLicenseInfo(prev => ({ ...prev, active: false, message: res ? res.message : "Lizenzprüfung fehlgeschlagen." }));
+            }
           }
         } catch (err) {
           console.error("Initial license validation error:", err);
@@ -273,6 +318,9 @@ export default function App() {
       }
     };
     initLicenseCheck();
+    return () => {
+      isCurrent = false;
+    };
   }, [licenseKey]);
 
   // Save documents state to localStorage
@@ -280,30 +328,36 @@ export default function App() {
     localStorage.setItem('schreib_docs', JSON.stringify(documents));
   }, [documents]);
 
-  // Sync with Tauri backend if active file changes
+  // Sync with Tauri backend if active file changes (using ref and cancellation to prevent race conditions)
   useEffect(() => {
+    let isCurrent = true;
     const syncWithBackend = async () => {
       const fileName = `${activeDocId}.md`;
       try {
         const payload = await tauriInvoke('read_document', { fileName });
-        if (payload && payload.active_draft_text) {
-          setDocuments(prevDocs =>
-            prevDocs.map(doc =>
-              doc.id === activeDocId
-                ? {
-                    ...doc,
-                    activeText: payload.active_draft_text,
-                    draftLogs: payload.draft_logs || doc.draftLogs
-                  }
-                : doc
-            )
-          );
+        if (isCurrent && activeDocIdRef.current === activeDocId) {
+          if (payload && payload.active_draft_text) {
+            setDocuments(prevDocs =>
+              prevDocs.map(doc =>
+                doc.id === activeDocId
+                  ? {
+                      ...doc,
+                      activeText: payload.active_draft_text,
+                      draftLogs: payload.draft_logs || doc.draftLogs
+                    }
+                  : doc
+              )
+            );
+          }
         }
       } catch (e) {
         console.error("Backend sync failed: ", e);
       }
     };
     syncWithBackend();
+    return () => {
+      isCurrent = false;
+    };
   }, [activeDocId]);
 
   // Tauri Event Listeners for Real-time MCP updates
@@ -316,11 +370,11 @@ export default function App() {
           const { listen } = await import('@tauri-apps/api/event');
 
           unlistenHighlight = await listen('mcp-highlight-errors', (event) => {
-            const errors = event.payload; // array of errors
-            console.log("mcp-highlight-errors received from Rust MCP:", errors);
+            const errors = event.payload;
+            const targetId = activeDocIdRef.current;
             setDocuments(prevDocs =>
               prevDocs.map(doc => {
-                if (doc.id === activeDocId) {
+                if (doc.id === targetId) {
                   const logs = [...doc.draftLogs];
                   if (logs.length > 0) {
                     const lastLog = { ...logs[logs.length - 1] };
@@ -339,18 +393,17 @@ export default function App() {
           });
 
           unlistenTasklist = await listen('mcp-update-tasklist', (event) => {
-            const tasks = event.payload; // array of strings
-            console.log("mcp-update-tasklist received from Rust MCP:", tasks);
+            const tasks = event.payload;
             setMcpTasks(tasks);
             triggerToast(`MCP: ${tasks.length} Aufgaben in die Sidebar geladen!`);
           });
 
           unlistenCefr = await listen('mcp-update-cefr', (event) => {
-            const data = event.payload; // cefr_level, score, aufgabe, cohesion, vocabulary, grammar, spelling
-            console.log("mcp-update-cefr received from Rust MCP:", data);
+            const data = event.payload;
+            const targetId = activeDocIdRef.current;
             setDocuments(prevDocs =>
               prevDocs.map(doc => {
-                if (doc.id === activeDocId) {
+                if (doc.id === targetId) {
                   const logs = [...doc.draftLogs];
                   if (logs.length > 0) {
                     const lastLog = { ...logs[logs.length - 1] };
@@ -386,40 +439,35 @@ export default function App() {
       if (unlistenTasklist) unlistenTasklist();
       if (unlistenCefr) unlistenCefr();
     };
-  }, [activeDocId]);
+  }, []);
 
   // Global Keybindings & Keyboard Shortcuts system (Cmd / Ctrl based)
   useEffect(() => {
     const handleKeyDown = (e) => {
       const isCmdOrCtrl = e.metaKey || e.ctrlKey;
 
-      // Toggle Left Sidebar: Cmd+B / Ctrl+B
       if (isCmdOrCtrl && !e.shiftKey && e.key.toLowerCase() === 'b') {
         e.preventDefault();
         setIsSidebarOpen(prev => !prev);
         triggerToast(!isSidebarOpen ? "Seitenleiste eingeblendet" : "Seitenleiste ausgeblendet");
       }
 
-      // Toggle Focus Mode: Cmd+Shift+F / Ctrl+Shift+F
       if (isCmdOrCtrl && e.shiftKey && e.key.toLowerCase() === 'f') {
         e.preventDefault();
         setIsFocusMode(prev => !prev);
-        triggerToast(!isFocusMode ? "Fokus-Modus aktiviert (Ablenkungsfrei)" : "Standard-Modus wiederhergestellt");
+        triggerToast(!isFocusMode ? "Fokus-Modus aktiviert" : "Standard-Modus wiederhergestellt");
       }
 
-      // Open New Document Modal: Cmd+N / Ctrl+N
       if (isCmdOrCtrl && e.key.toLowerCase() === 'n') {
         e.preventDefault();
         setIsNewDocOpen(true);
       }
 
-      // Open Settings / MCP Config: Cmd+, / Ctrl+,
       if (isCmdOrCtrl && e.key === ',') {
         e.preventDefault();
         setIsMcpSettingsOpen(prev => !prev);
       }
 
-      // Close open modals or exit Focus Mode on ESC
       if (e.key === 'Escape') {
         if (isNewDocOpen) {
           setIsNewDocOpen(false);
@@ -495,7 +543,9 @@ export default function App() {
     if (isSaving) return;
     setIsSaving(true);
 
-    const newIndex = activeDoc.draftLogs.length + 1;
+    const targetId = activeDocIdRef.current;
+    const currentDoc = documents.find(d => d.id === targetId) || activeDoc;
+    const newIndex = currentDoc.draftLogs.length + 1;
     const simulatedCefr = {
       cefr_level: "C1",
       score: Math.min(96, 88 + Math.floor(Math.random() * 8)),
@@ -509,24 +559,24 @@ export default function App() {
 
     const newLog = {
       draft_index: newIndex,
-      text: activeDoc.activeText,
+      text: currentDoc.activeText,
       cefr_data: simulatedCefr,
       timestamp: new Date().toISOString()
     };
 
-    const fileName = `${activeDocId}.md`;
+    const fileName = `${targetId}.md`;
 
     try {
       await tauriInvoke('save_draft', {
         fileName,
-        text: activeDoc.activeText,
+        text: currentDoc.activeText,
         draftIndex: newIndex,
         cefrData: simulatedCefr
       });
 
       setDocuments(prevDocs =>
         prevDocs.map(doc =>
-          doc.id === activeDocId
+          doc.id === targetId
             ? { ...doc, draftLogs: [...doc.draftLogs, newLog] }
             : doc
         )
@@ -537,7 +587,7 @@ export default function App() {
       console.error("Failed to save draft: ", err);
       setDocuments(prevDocs =>
         prevDocs.map(doc =>
-          doc.id === activeDocId
+          doc.id === targetId
             ? { ...doc, draftLogs: [...doc.draftLogs, newLog] }
             : doc
         )
@@ -548,7 +598,6 @@ export default function App() {
     }
   };
 
-  // Cryptographically Blocked Export Mechanism
   const handleExportCSV = async () => {
     if (!licenseInfo.active) {
       setIsActivationOpen(true);
@@ -569,12 +618,22 @@ export default function App() {
   };
 
   const handleCreateDocument = (title, category, starterText) => {
-    const cleanId = title.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/(^_|_$)/g, '') || `aufsatz_${Date.now()}`;
+    // String sanitization: Replace s-zett and vowels to make sure we don't break windows/macos native file limits, but support spaces nicely
+    const cleanId = title
+      .toLowerCase()
+      .replace(/ä/g, 'ae')
+      .replace(/ö/g, 'oe')
+      .replace(/ü/g, 'ue')
+      .replace(/ß/g, 'ss')
+      .replace(/[^a-z0-9\s_-]/g, '')
+      .trim()
+      .replace(/\s+/g, '_') || `aufsatz_${Date.now()}`;
+
     const newDoc = {
       id: cleanId,
-      title,
-      category,
-      activeText: starterText,
+      title: title || "Unbenanntes Dokument",
+      category: category || "Freies Schreiben",
+      activeText: starterText || "",
       draftLogs: starterText ? [
         {
           draft_index: 1,
@@ -649,7 +708,6 @@ export default function App() {
     setTimeout(() => setShowToast(null), 3500);
   };
 
-  // Word count and metrics
   const wordCount = activeDoc.activeText.trim() === "" ? 0 : activeDoc.activeText.trim().split(/\s+/).length;
   const targetWords = 250;
   const wordPercent = Math.min(100, Math.round((wordCount / targetWords) * 100));
@@ -658,14 +716,13 @@ export default function App() {
 
   return (
     <div className={`h-screen w-screen flex flex-col ${currentThemeStyle.bg} text-[#e2e8f0] overflow-hidden select-none relative font-sans transition-all duration-1000`}>
-      {/* Background ambient radial glows dynamically bound */}
+      {/* Background ambient radial glows */}
       <div className="absolute top-[10%] left-[20%] w-[500px] h-[500px] rounded-full pointer-events-none z-0 transition-all duration-1000" style={{ background: currentThemeStyle.glowLeft }} />
       <div className="absolute bottom-[15%] right-[25%] w-[600px] h-[600px] rounded-full pointer-events-none z-0 transition-all duration-1000" style={{ background: currentThemeStyle.glowRight }} />
 
       {/* macOS Style Glass Title Bar */}
       <div className="h-11 bg-slate-950/40 border-b border-white/5 flex items-center justify-between px-5 drag-region shrink-0 relative z-20 backdrop-blur-md">
         <div className="flex items-center space-x-2">
-          {/* macOS window control colors */}
           <div className="flex space-x-1.5 mr-4">
             <span className="w-3 h-3 rounded-full bg-[#ff5f56] border border-[#e0443e] inline-block cursor-pointer transition-transform active:scale-90"></span>
             <span className="w-3 h-3 rounded-full bg-[#ffbd2e] border border-[#dea123] inline-block cursor-pointer transition-transform active:scale-90"></span>
@@ -675,7 +732,6 @@ export default function App() {
           <span className="text-[10px] font-black tracking-widest text-slate-400 uppercase">SchreibFluss C1 • Premium Suite</span>
         </div>
 
-        {/* Dynamic License State Header Bar */}
         <div className="flex items-center space-x-3">
           <button
             onClick={() => setIsActivationOpen(true)}
@@ -701,25 +757,23 @@ export default function App() {
       {/* Main Workspace Layout */}
       <div className="flex-1 flex overflow-hidden relative z-10">
 
-        {/* Left Sidebar (Hidden in Focus Mode or when toggled via keyboard shortcut) */}
         {!isFocusMode && isSidebarOpen && (
-          <Sidebar
-            documents={documents}
-            activeDocId={activeDocId}
-            setActiveDocId={setActiveDocId}
-            handleExportCSV={handleExportCSV}
-            isExporting={isExporting}
-            onNewDocClick={() => setIsNewDocOpen(true)}
-          />
+          <ErrorBoundary>
+            <Sidebar
+              documents={documents}
+              activeDocId={activeDocId}
+              setActiveDocId={setActiveDocId}
+              handleExportCSV={handleExportCSV}
+              isExporting={isExporting}
+              onNewDocClick={() => setIsNewDocOpen(true)}
+            />
+          </ErrorBoundary>
         )}
 
-        {/* Central Area: Tab-Based View (Editor / Premium Suite Dashboard) */}
         <div className="flex-1 flex flex-col bg-transparent relative overflow-hidden h-full">
 
-          {/* Floating Top Header (Hidden in Focus Mode) */}
           {!isFocusMode && (
             <div className="h-16 border-b border-white/5 px-6 flex items-center justify-between bg-slate-950/20 shrink-0 relative z-10 backdrop-blur-md">
-              {/* Tab Navigation Controls */}
               <div className="flex items-center space-x-1 bg-slate-950/60 p-1 rounded-xl border border-white/5">
                 <button
                   onClick={() => setActiveTab('editor')}
@@ -744,7 +798,6 @@ export default function App() {
                 </button>
               </div>
 
-              {/* Target Words & Typing Stats Pill */}
               <div className="flex items-center space-x-4">
                 {activeTab === 'editor' && (
                   <div className="flex items-center space-x-3 bg-white/2 border border-white/5 px-4 py-1.5 rounded-full">
@@ -765,7 +818,6 @@ export default function App() {
                   </div>
                 )}
 
-                {/* Focus Mode button */}
                 {activeTab === 'editor' && (
                   <button
                     onClick={() => setIsFocusMode(true)}
@@ -776,7 +828,6 @@ export default function App() {
                   </button>
                 )}
 
-                {/* Local MCP Server Settings Trigger Button */}
                 <button
                   onClick={() => setIsMcpSettingsOpen(true)}
                   className="p-2 bg-white/2 hover:bg-white/5 rounded-full text-amber-400 hover:text-amber-300 hover:bg-amber-500/10 transition-all border border-white/5 flex items-center justify-center animate-pulse"
@@ -785,7 +836,6 @@ export default function App() {
                   <Cpu className="w-4 h-4" />
                 </button>
 
-                {/* Main Save Draft Action CTA */}
                 {activeTab === 'editor' && (
                   <button
                     onClick={handleSaveDraft}
@@ -800,7 +850,6 @@ export default function App() {
             </div>
           )}
 
-          {/* Focus Mode Overlay Controls (Visible only in Focus Mode) */}
           {isFocusMode && activeTab === 'editor' && (
             <div className="absolute top-6 left-6 right-6 flex items-center justify-between z-20">
               <div className="bg-slate-950/80 backdrop-blur-xl border border-white/5 px-4 py-2 rounded-full flex items-center space-x-3 text-xs font-bold text-slate-400">
@@ -828,65 +877,64 @@ export default function App() {
             </div>
           )}
 
-          {/* Tab content rendering */}
           {activeTab === 'editor' ? (
-            /* Standard Writing Editor View */
             <div className="flex-1 p-8 flex flex-col relative z-10 overflow-hidden">
-              <EditorOverlay
-                text={activeDoc.activeText}
-                onChange={handleTextChange}
-                errors={activeDoc.draftLogs && activeDoc.draftLogs.length > 0 ? activeDoc.draftLogs[activeDoc.draftLogs.length - 1]?.cefr_data?.errors : []}
-                onFixError={handleFixError}
-              />
+              <ErrorBoundary>
+                <EditorOverlay
+                  text={activeDoc.activeText}
+                  onChange={handleTextChange}
+                  errors={activeDoc.draftLogs && activeDoc.draftLogs.length > 0 ? activeDoc.draftLogs[activeDoc.draftLogs.length - 1]?.cefr_data?.errors : []}
+                  onFixError={handleFixError}
+                />
+              </ErrorBoundary>
             </div>
           ) : (
-            /* Module 6 Premium Configuration Suite (Sollplaner & Theme Manager) */
             <div className="flex-1 p-6 overflow-y-auto space-y-6 relative z-10">
               <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-                <ThemeManager
-                  documents={documents}
-                  currentTheme={currentTheme}
-                  onThemeChange={setCurrentTheme}
-                />
-                <ScheduleLock documents={documents} />
+                <ErrorBoundary>
+                  <ThemeManager
+                    documents={documents}
+                    currentTheme={currentTheme}
+                    onThemeChange={setCurrentTheme}
+                  />
+                </ErrorBoundary>
+                <ErrorBoundary>
+                  <ScheduleLock documents={documents} />
+                </ErrorBoundary>
               </div>
             </div>
           )}
         </div>
 
-        {/* Right Evaluation Sidebar (Hidden in Focus Mode or Settings suite) */}
         {!isFocusMode && activeTab === 'editor' && (
-          <EvaluationSidebar
-            activeDoc={activeDoc}
-            onFixError={handleFixError}
-            mcpTasks={mcpTasks}
-          />
+          <ErrorBoundary>
+            <EvaluationSidebar
+              activeDoc={activeDoc}
+              onFixError={handleFixError}
+              mcpTasks={mcpTasks}
+            />
+          </ErrorBoundary>
         )}
 
       </div>
 
-      {/* New Document Modal */}
       <NewDocModal
         isOpen={isNewDocOpen}
         onClose={() => setIsNewDocOpen(false)}
         onCreateDocument={handleCreateDocument}
       />
 
-      {/* MCP Connection Settings Modal */}
       <McpSettingsModal
         isOpen={isMcpSettingsOpen}
         onClose={() => setIsMcpSettingsOpen(false)}
       />
 
-      {/* Dynamic Cryptographic Activation Overlay / Modal */}
       {isActivationOpen && (
         <div className="fixed inset-0 bg-black/80 backdrop-blur-xl flex items-center justify-center z-50 p-4 transition-all duration-300">
           <div className="bg-[#0b0f19] border border-slate-800/80 rounded-3xl w-full max-w-xl shadow-2xl p-6 relative overflow-hidden flex flex-col space-y-5">
-            {/* Background violet/amber ambient accent glows */}
             <div className="absolute top-[-50px] right-[-50px] w-64 h-64 rounded-full bg-violet-500/10 blur-3xl pointer-events-none" />
             <div className="absolute bottom-[-50px] left-[-50px] w-64 h-64 rounded-full bg-amber-500/5 blur-3xl pointer-events-none" />
 
-            {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-white/5 pb-4 relative z-10">
               <div className="flex items-center space-x-3">
                 <div className="p-2.5 bg-amber-500/10 text-amber-400 rounded-xl border border-amber-500/20">
@@ -894,7 +942,7 @@ export default function App() {
                 </div>
                 <div>
                   <h3 className="text-sm font-black uppercase tracking-wider text-slate-200">Kryptografische Lizenz-Aktivierung</h3>
-                  <p className="text-[10px] text-slate-400 font-medium">Authentifizieren Sie Ihre Premium-Anwendung offline</p>
+                  <p className="text-[10px] text-slate-400 font-semibold">Authentifizieren Sie Ihre Premium-Anwendung offline</p>
                 </div>
               </div>
               <button
@@ -905,7 +953,6 @@ export default function App() {
               </button>
             </div>
 
-            {/* License details display if active */}
             {licenseInfo.active ? (
               <div className="bg-emerald-500/5 border border-emerald-500/20 rounded-2xl p-4 flex flex-col space-y-3 relative z-10">
                 <div className="flex items-center space-x-2 text-emerald-400 font-bold text-xs uppercase tracking-wider">
@@ -950,7 +997,6 @@ export default function App() {
               </div>
             )}
 
-            {/* Key entry input field */}
             <div className="space-y-2 relative z-10">
               <label className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">
                 Lizenzschlüssel eingeben:
@@ -964,7 +1010,6 @@ export default function App() {
               />
             </div>
 
-            {/* Validation CTA */}
             <div className="relative z-10">
               <button
                 onClick={() => handleActivateLicense()}
@@ -974,7 +1019,6 @@ export default function App() {
               </button>
             </div>
 
-            {/* Copyable valid key helper box for evaluation */}
             <div className="p-4 bg-slate-900/60 rounded-2xl border border-dashed border-white/5 flex flex-col space-y-2.5 relative z-10">
               <div className="flex items-center space-x-1.5 text-[10px] font-black text-amber-400 uppercase tracking-widest">
                 <Sparkles className="w-4 h-4 text-amber-400" />
@@ -1003,7 +1047,6 @@ export default function App() {
         </div>
       )}
 
-      {/* Global Glassmorphic Notification/Toast Popups */}
       {showToast && (
         <div className="fixed bottom-6 right-6 max-w-sm bg-slate-950/90 backdrop-blur-xl border border-amber-500/30 text-amber-200 px-5 py-3.5 rounded-2xl shadow-2xl flex items-center space-x-3 animate-bounce z-50">
           <Sparkles className="w-5 h-5 text-amber-400 shrink-0 animate-pulse" />

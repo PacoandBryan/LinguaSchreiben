@@ -1,16 +1,31 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 
 export default function CefrGauge({ score = 0, cefrLevel = 'C1' }) {
-  // Animate the needle on component mount/update
+  // Defensive normalization of inputs
+  const safeScore = Math.max(0, Math.min(100, typeof score === 'number' ? score : 0));
+  const safeLevel = (typeof cefrLevel === 'string' && cefrLevel) ? cefrLevel : 'C1';
+
+  // Animate the needle safely using a state and a timer ref to avoid memory leaks on unmount
   const [animatedScore, setAnimatedScore] = useState(0);
+  const timerRef = useRef(null);
 
   useEffect(() => {
-    // Small timeout to trigger transition after render
-    const timer = setTimeout(() => {
-      setAnimatedScore(score);
+    // Clear any pending timeout before starting a new one
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+    }
+
+    timerRef.current = setTimeout(() => {
+      setAnimatedScore(safeScore);
     }, 50);
-    return () => clearTimeout(timer);
-  }, [score]);
+
+    // Properly clean up on unmount
+    return () => {
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+      }
+    };
+  }, [safeScore]);
 
   // Calculate needle rotation based on animated score: 0 to 100 maps to -90 to +90 degrees
   const angle = (animatedScore / 100) * 180 - 90;
@@ -28,10 +43,10 @@ export default function CefrGauge({ score = 0, cefrLevel = 'C1' }) {
     }
   };
 
-  const activeColor = getTierColor(cefrLevel);
+  const activeColor = getTierColor(safeLevel);
 
   return (
-    <div className="flex flex-col items-center justify-center p-5 relative">
+    <div className="flex flex-col items-center justify-center p-6 relative">
       <svg className="w-56 h-36" viewBox="0 0 220 140">
         <defs>
           {/* Shadow filters for glow effect */}
@@ -57,7 +72,7 @@ export default function CefrGauge({ score = 0, cefrLevel = 'C1' }) {
           stroke="#64748b"
           strokeWidth="10"
           strokeLinecap="round"
-          className={`transition-all duration-500 ${cefrLevel === 'A1' ? 'stroke-[13px] opacity-100' : 'opacity-30'}`}
+          className={`transition-all duration-500 ${safeLevel === 'A1' ? 'stroke-[13px] opacity-100' : 'opacity-30'}`}
         />
         {/* A2 segment - blue */}
         <path
@@ -65,7 +80,7 @@ export default function CefrGauge({ score = 0, cefrLevel = 'C1' }) {
           fill="none"
           stroke="#3b82f6"
           strokeWidth="10"
-          className={`transition-all duration-500 ${cefrLevel === 'A2' ? 'stroke-[13px] opacity-100' : 'opacity-30'}`}
+          className={`transition-all duration-500 ${safeLevel === 'A2' ? 'stroke-[13px] opacity-100' : 'opacity-30'}`}
         />
         {/* B1 segment - cyan */}
         <path
@@ -73,7 +88,7 @@ export default function CefrGauge({ score = 0, cefrLevel = 'C1' }) {
           fill="none"
           stroke="#06b6d4"
           strokeWidth="10"
-          className={`transition-all duration-500 ${cefrLevel === 'B1' ? 'stroke-[13px] opacity-100' : 'opacity-30'}`}
+          className={`transition-all duration-500 ${safeLevel === 'B1' ? 'stroke-[13px] opacity-100' : 'opacity-30'}`}
         />
         {/* B2 segment - emerald */}
         <path
@@ -81,7 +96,7 @@ export default function CefrGauge({ score = 0, cefrLevel = 'C1' }) {
           fill="none"
           stroke="#10b981"
           strokeWidth="10"
-          className={`transition-all duration-500 ${cefrLevel === 'B2' ? 'stroke-[13px] opacity-100' : 'opacity-30'}`}
+          className={`transition-all duration-500 ${safeLevel === 'B2' ? 'stroke-[13px] opacity-100' : 'opacity-30'}`}
         />
         {/* C1 segment - amber/gold */}
         <path
@@ -89,7 +104,7 @@ export default function CefrGauge({ score = 0, cefrLevel = 'C1' }) {
           fill="none"
           stroke="#f59e0b"
           strokeWidth="10"
-          className={`transition-all duration-500 ${cefrLevel === 'C1' ? 'stroke-[13px] opacity-100 drop-shadow-[0_0_8px_rgba(245,158,11,0.6)]' : 'opacity-30'}`}
+          className={`transition-all duration-500 ${safeLevel === 'C1' ? 'stroke-[13px] opacity-100 drop-shadow-[0_0_8px_rgba(245,158,11,0.6)]' : 'opacity-30'}`}
         />
         {/* C2 segment - royal purple */}
         <path
@@ -98,7 +113,7 @@ export default function CefrGauge({ score = 0, cefrLevel = 'C1' }) {
           stroke="#8b5cf6"
           strokeWidth="10"
           strokeLinecap="round"
-          className={`transition-all duration-500 ${cefrLevel === 'C2' ? 'stroke-[13px] opacity-100 drop-shadow-[0_0_8px_rgba(139,92,246,0.6)]' : 'opacity-30'}`}
+          className={`transition-all duration-500 ${safeLevel === 'C2' ? 'stroke-[13px] opacity-100 drop-shadow-[0_0_8px_rgba(139,92,246,0.6)]' : 'opacity-30'}`}
         />
 
         {/* Tick labels */}
@@ -110,7 +125,7 @@ export default function CefrGauge({ score = 0, cefrLevel = 'C1' }) {
         <text x="195" y="128" fill="#8b5cf6" className="text-[9px] font-black tracking-tighter" textAnchor="middle">C2</text>
 
         {/* Central dial hub */}
-        <circle cx="110" cy="110" r="16" fill="#090D16" stroke="rgba(255, 255, 255, 0.12)" strokeWidth="2.5" />
+        <circle cx="110" cy="110" r="16" fill="#05070C" stroke="rgba(255, 255, 255, 0.12)" strokeWidth="2.5" />
         <circle cx="110" cy="110" r="7" fill={activeColor} className="transition-colors duration-500" />
 
         {/* Animated dynamic needle */}
@@ -147,11 +162,11 @@ export default function CefrGauge({ score = 0, cefrLevel = 'C1' }) {
       </svg>
 
       {/* Central Floating CEFR Rating Badge and Score Overlay */}
-      <div className="absolute bottom-5 flex flex-col items-center justify-center text-center">
+      <div className="absolute bottom-6 flex flex-col items-center justify-center text-center">
         <div className="relative group">
           {/* Glowing background */}
           <div
-            className="absolute -inset-2 rounded-full opacity-40 blur-md group-hover:opacity-75 transition-opacity duration-500"
+            className="absolute -inset-2.5 rounded-full opacity-45 blur-md group-hover:opacity-75 transition-opacity duration-500"
             style={{ backgroundColor: activeColor }}
           />
 
@@ -163,12 +178,12 @@ export default function CefrGauge({ score = 0, cefrLevel = 'C1' }) {
               textShadow: `0 0 10px ${activeColor}55`
             }}
           >
-            {cefrLevel}
+            {safeLevel}
           </span>
         </div>
 
-        <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 mt-2">
-          Ergebnis: <span className="font-extrabold text-slate-200">{score}%</span>
+        <span className="text-[10px] tracking-[0.2em] font-bold uppercase text-slate-400 mt-2.5">
+          Ergebnis: <span className="font-extrabold text-slate-200">{safeScore}%</span>
         </span>
       </div>
     </div>
